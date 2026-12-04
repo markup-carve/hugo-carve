@@ -2,7 +2,7 @@ module github.com/markup-carve/hugo-carve
 
 go 1.25.0
 
-require github.com/markup-carve/carve-go v0.1.12-0.20261203224745-6765f7ef42b0
+require github.com/markup-carve/carve-go v0.2.0
 
 require (
 	github.com/tetratelabs/wazero v1.12.0 // indirect

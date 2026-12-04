@@ -37,7 +37,8 @@ you depend on.
 
 ### Engine
 
-- Requires carve-go 0.2; pages render `{$name}: value` snippets (#72, #75).
+- Requires the published carve-go v0.2.0; pages render `{$name}: value`
+  snippets (#72, #75).
 
 ## v0.1.7 - 2026-11-12
 
