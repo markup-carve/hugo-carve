@@ -9,7 +9,7 @@ so engine pin moves get an entry of their own.
 
 ## [Unreleased]
 
-## v0.2.0 - 2026-11-27
+## v0.2.0 - 2026-12-04
 
 hugo-carve now renders Carve 0.2 through carve-go 0.2. Page HTML follows the 0.2
 rules; the spec's `UPGRADING.md` lists what changes. Re-check pages whose output
@@ -17,7 +17,7 @@ you depend on.
 
 ### Breaking
 
-- Pages render and lint through the Carve 0.2 binding of carve-go (#60, #72).
+- Pages render and lint through the Carve 0.2 binding of carve-go (#60, #61, #72).
 - Raw HTML is escaped by default. `--raw-html` emits it verbatim; `--safe` names
   the default and is refused together with `--raw-html` (#60).
 - `--static` uses the 0.2 static mode and no longer implies `--extensions` (#60).
@@ -37,8 +37,7 @@ you depend on.
 
 ### Engine
 
-- Requires carve-go `ce0286c`, which embeds carve-rs
-  `284c05f30da3a00a0e7a1fd42fea9f5ce430d6dd` (#72).
+- Requires carve-go 0.2; pages render `{$name}: value` snippets (#72, #75).
 
 ## v0.1.7 - 2026-11-12
 

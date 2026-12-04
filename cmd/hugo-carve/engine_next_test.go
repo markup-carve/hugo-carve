@@ -39,12 +39,12 @@ func TestCaptionHints_ReportsAndImpliesLint(t *testing.T) {
 // carve-go reports no severity, so a default-on hint counts like any other
 // finding under -lint-strict.
 func TestLintStrict_CountsDefaultOnHints(t *testing.T) {
-	content := lintSite(t, "a\n\n---\n\nb\n")
+	content := lintSite(t, "= A\n\n# B\n")
 	logged, err := runCapture(t, "--content", content, "--quiet", "--lint-strict")
 	if err == nil {
-		t.Fatalf("-lint-strict passed a page with a --- thematic break: %q", logged)
+		t.Fatalf("-lint-strict passed a page that mixes heading markers: %q", logged)
 	}
-	want := filepath.Join(content, "page.crv") + ":3:1: thematic-break-spelling: "
+	want := filepath.Join(content, "page.crv") + ":1:1: heading-marker-mixed: "
 	if !strings.Contains(logged, want) {
 		t.Errorf("expected %q in %q", want, logged)
 	}
