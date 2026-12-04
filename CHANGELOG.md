@@ -9,6 +9,8 @@ so engine pin moves get an entry of their own.
 
 ## [Unreleased]
 
+## v0.2.0 - 2026-12-04
+
 hugo-carve now renders Carve 0.2 through carve-go 0.2. Page HTML follows the 0.2
 rules; the spec's `UPGRADING.md` lists what changes. Re-check pages whose output
 you depend on.
@@ -35,7 +37,8 @@ you depend on.
 
 ### Engine
 
-- Requires carve-go 0.2; pages render `{$name}: value` snippets (#72, #75).
+- Requires the published carve-go v0.2.0; pages render `{$name}: value`
+  snippets (#72, #75).
 
 ## v0.1.7 - 2026-11-12
 
