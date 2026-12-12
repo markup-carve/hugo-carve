@@ -556,11 +556,11 @@ func TestSplitFrontMatter_RealJSONIsStillFrontMatter(t *testing.T) {
 
 // The 0.2.1 punctuation contract reaches Hugo through the pinned Go binding.
 func TestConvertLongArrows(t *testing.T) {
-	result, err := Convert("<=> <==> --> <-- <--> ==> <==\n")
+	result, err := Convert("<=> <==> ---> <--- <---> ===> <=== <===>\n")
 	if err != nil {
 		t.Fatalf("Convert: %v", err)
 	}
-	want := "<p>&lt;=&gt; ⇔ → ← ↔ ⇒ ⇐</p>"
+	want := "<p>&lt;=&gt; ⇔ ⟶ ⟵ ⟷ ⟹ ⟸ ⟺</p>"
 	if !strings.Contains(result.BodyHTML, want) {
 		t.Fatalf("want %q, got %q", want, result.BodyHTML)
 	}
