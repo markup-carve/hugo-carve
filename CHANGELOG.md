@@ -9,6 +9,17 @@ so engine pin moves get an entry of their own.
 
 ## [Unreleased]
 
+## v0.2.1 - 2026-12-12
+
+Hugo page rendering follows the Carve 0.2.1 engine through carve-go. The
+released Go module will replace the release-cut pin before publication.
+
+### Fixes
+
+- `<=>` remains text rather than becoming a double arrow. Six long-arrow
+  spellings now render as arrows, including `<==>` for the double arrow.
+
+
 ## v0.2.0 - 2026-12-04
 
 hugo-carve now renders Carve 0.2 through carve-go 0.2. Page HTML follows the 0.2
