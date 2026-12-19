@@ -9,6 +9,24 @@ so engine pin moves get an entry of their own.
 
 ## [Unreleased]
 
+## v0.2.2 - 2026-12-19
+
+Hugo page rendering and lint follow the Carve 0.2.3 engine through the
+published carve-go v0.2.3 module (#84).
+
+### Fixes
+
+- A code fence opener carries attributes: ```` ```js {.x #y} ```` puts the id and
+  class on the rendered `<pre>` instead of dropping them (#84).
+
+### Improvements
+
+- `--lint-rule NAME=on|off` switches an engine lint rule on or off. It repeats,
+  implies `--lint`, and an unknown rule or value stops the run (#84).
+- The style lint rules, such as `heading-marker-mixed`, and the
+  `thematic-break-spelling` hint are off by default, so `--lint-strict` no
+  longer fails on them. Switch them on with `--lint-rule` (#84).
+
 ## v0.2.1 - 2026-12-12
 
 Hugo page rendering follows the Carve 0.2.1 engine through the published
