@@ -91,6 +91,12 @@ type Options struct {
 	// so it never becomes a blank page.
 	Profile string
 
+	// LintRules switches lint catalog rules "on" or "off" by name, on top of
+	// the engine's defaults. The style rules (heading-marker-mixed and the
+	// others) are off by default since Carve 0.2.3 and only run when switched
+	// on here. Names and values are validated by the engine, not here.
+	LintRules map[string]string
+
 	// CaptionHints was the 0.1 opt-in for the caption-looking-paragraph rule.
 	// That rule is on by default in Carve 0.2, so the field has no effect.
 	CaptionHints bool

@@ -106,6 +106,8 @@ Converts *.crv files into Hugo HTML content pages.
         expand {{ path }} includes from disk, contained to -include-root
   -lint
         report the engine's lint findings for every page on stderr, one line each; pages are still converted
+  -lint-rule NAME=on|off
+        switch one lint rule as NAME=on|off (repeatable; implies -lint). The style rules, such as heading-marker-mixed, are off unless switched on
   -lint-strict
         like -lint, and exit 1 when any page has a finding (implies -lint)
   -out string
@@ -156,9 +158,14 @@ Converts *.crv files into Hugo HTML content pages.
   With `--includes` it also lints every included Carve file; see
   [Lint across includes](#lint-across-includes). Without `--includes`, every
   `{{ path }}` directive is reported as `include-no-resolver`.
-  The engine's default rules include hints for spellings that render fine but
-  are not canonical, such as a `---` thematic break (`thematic-break-spelling`).
+  The engine's default rules include hints such as `caption-looking-paragraph`.
   `--lint-strict` fails on every finding, hints included.
+- `--lint-rule NAME=on|off` switches one engine lint rule on or off; it
+  repeats, a later pair for the same rule wins, and it implies `--lint`. Since
+  Carve 0.2.3 the style rules (`heading-marker-mixed`, `plus-attach`,
+  `table-column-arity` and five more) and the upgrade hints such as
+  `thematic-break-spelling` are off unless switched on. The engine validates
+  names and values. See [Lint rules](guide.md#lint-rules).
 - `--caption-hints` implies `--lint`. The `caption-looking-paragraph` rule it
   enabled in 0.1 (a paragraph such as `Table 1: Results` directly before or
   after a table or image) is on by default since Carve 0.2.

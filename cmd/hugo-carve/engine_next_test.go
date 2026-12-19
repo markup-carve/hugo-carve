@@ -36,17 +36,87 @@ func TestCaptionHints_ReportsAndImpliesLint(t *testing.T) {
 	}
 }
 
-// carve-go reports no severity, so a default-on hint counts like any other
-// finding under -lint-strict.
-func TestLintStrict_CountsDefaultOnHints(t *testing.T) {
+// heading-marker-mixed is a style rule, off by default since Carve 0.2.3:
+// -lint-strict passes the page until -lint-rule switches the rule on.
+func TestLintStrict_StyleRuleOffByDefault(t *testing.T) {
 	content := lintSite(t, "= A\n\n# B\n")
 	logged, err := runCapture(t, "--content", content, "--quiet", "--lint-strict")
+	if err != nil {
+		t.Fatalf("-lint-strict failed on an off-by-default style rule: %v, %q", err, logged)
+	}
+	if strings.Contains(logged, "heading-marker-mixed") {
+		t.Errorf("heading-marker-mixed is off by default: %q", logged)
+	}
+}
+
+// carve-go reports no severity, so a switched-on style rule counts like any
+// other finding under -lint-strict.
+func TestLintStrict_CountsSwitchedOnStyleRule(t *testing.T) {
+	content := lintSite(t, "= A\n\n# B\n")
+	logged, err := runCapture(t, "--content", content, "--quiet", "--lint-strict", "--lint-rule", "heading-marker-mixed=on")
 	if err == nil {
 		t.Fatalf("-lint-strict passed a page that mixes heading markers: %q", logged)
 	}
 	want := filepath.Join(content, "page.crv") + ":1:1: heading-marker-mixed: "
 	if !strings.Contains(logged, want) {
 		t.Errorf("expected %q in %q", want, logged)
+	}
+}
+
+func TestLintRule_ImpliesLint(t *testing.T) {
+	content := lintSite(t, "= A\n\n# B\n")
+	logged, err := runCapture(t, "--content", content, "--quiet", "--lint-rule", "heading-marker-mixed=on")
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if !strings.Contains(logged, "heading-marker-mixed") {
+		t.Errorf("-lint-rule must run the lint pass: %q", logged)
+	}
+}
+
+func TestLintRule_SwitchesDefaultRuleOff(t *testing.T) {
+	content := lintSite(t, captionAfterTable)
+	logged, err := runCapture(t, "--content", content, "--quiet", "--lint-strict", "--lint-rule", "caption-looking-paragraph=off")
+	if err != nil {
+		t.Fatalf("a switched-off rule still failed -lint-strict: %v, %q", err, logged)
+	}
+}
+
+func TestLintRule_LaterPairWins(t *testing.T) {
+	content := lintSite(t, "= A\n\n# B\n")
+	logged, err := runCapture(t, "--content", content, "--quiet", "--lint-strict",
+		"--lint-rule", "heading-marker-mixed=on", "--lint-rule", "heading-marker-mixed=off")
+	if err != nil {
+		t.Fatalf("the later pair must win: %v, %q", err, logged)
+	}
+}
+
+func TestLintRule_RefusesMalformedPair(t *testing.T) {
+	content := lintSite(t, "a\n")
+	for _, pair := range []string{"heading-marker-mixed", "=on"} {
+		if _, err := runCapture(t, "--content", content, "--quiet", "--lint-rule", pair); err == nil {
+			t.Errorf("-lint-rule %q was accepted", pair)
+		}
+	}
+}
+
+func TestLintRule_EngineRefusesUnknownNameAndValue(t *testing.T) {
+	content := lintSite(t, "a\n")
+	for _, pair := range []string{"no-such-rule=on", "heading-marker-mixed=yes"} {
+		_, err := runCapture(t, "--content", content, "--quiet", "--lint-rule", pair)
+		if err == nil {
+			t.Errorf("-lint-rule %q was accepted", pair)
+			continue
+		}
+		t.Logf("%s: %v", pair, err)
+	}
+}
+
+func TestLintRule_EngineRefusesUnknownNameWithoutPages(t *testing.T) {
+	content := filepath.Join(t.TempDir(), "content")
+	writeFile(t, filepath.Join(content, "notes.txt"), "not carve\n")
+	if _, err := runCapture(t, "--content", content, "--quiet", "--lint-rule", "no-such-rule=on"); err == nil {
+		t.Error("an unknown rule passed a tree with no Carve file")
 	}
 }
 
