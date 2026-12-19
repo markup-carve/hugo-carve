@@ -112,6 +112,14 @@ func TestLintRule_EngineRefusesUnknownNameAndValue(t *testing.T) {
 	}
 }
 
+func TestLintRule_EngineRefusesUnknownNameWithoutPages(t *testing.T) {
+	content := filepath.Join(t.TempDir(), "content")
+	writeFile(t, filepath.Join(content, "notes.txt"), "not carve\n")
+	if _, err := runCapture(t, "--content", content, "--quiet", "--lint-rule", "no-such-rule=on"); err == nil {
+		t.Error("an unknown rule passed a tree with no Carve file")
+	}
+}
+
 func TestLintStrict_CanonicalBreakIsClean(t *testing.T) {
 	content := lintSite(t, "a\n\n***\n\nb\n")
 	logged, err := runCapture(t, "--content", content, "--quiet", "--lint-strict")

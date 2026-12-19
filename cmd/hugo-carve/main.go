@@ -96,6 +96,13 @@ func run(args []string, stdout, stderr *os.File) error {
 	if err != nil {
 		return err
 	}
+	// Check the rules once up front, so a typo fails the run even when the
+	// tree holds no Carve file for the engine to see it on.
+	if lintRules != nil && !*clean {
+		if _, err := convert.Lint("", convert.Options{LintRules: lintRules}); err != nil {
+			return fmt.Errorf("-lint-rule: %w", err)
+		}
+	}
 
 	// A root typed on the command line means the current directory, as it does
 	// for any shell tool. convert.Options stays strict: it refuses a relative
