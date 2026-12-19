@@ -63,6 +63,8 @@ func run(args []string, stdout, stderr *os.File) error {
 	lint := fs.Bool("lint", false, "report the engine's lint findings for every page on stderr, one line each; pages are still converted")
 	lintStrict := fs.Bool("lint-strict", false, "like -lint, and exit 1 when any page has a finding (implies -lint)")
 	captionHints := fs.Bool("caption-hints", false, "implies -lint; the caption-looking-paragraph rule it enabled in 0.1 is on by default since Carve 0.2")
+	var lintRulePairs repeatable
+	fs.Var(&lintRulePairs, "lint-rule", "switch one lint rule as `NAME=on|off` (repeatable; implies -lint). The style rules, such as heading-marker-mixed, are off unless switched on")
 	var symbolFiles repeatable
 	fs.Var(&symbolFiles, "symbols", "path to a JSON `file` mapping a symbol name to what :name: renders as (repeatable; merged left to right)")
 	var symbolPairs repeatable
@@ -86,6 +88,11 @@ func run(args []string, stdout, stderr *os.File) error {
 	}
 
 	symbols, err := symbolMap(symbolFiles, symbolPairs)
+	if err != nil {
+		return err
+	}
+
+	lintRules, err := lintRuleMap(lintRulePairs)
 	if err != nil {
 		return err
 	}
@@ -123,7 +130,8 @@ func run(args []string, stdout, stderr *os.File) error {
 		includes:     *includes,
 		includeRoot:  root,
 		depsFile:     *depsFile,
-		lint:         *lint || *lintStrict || *captionHints,
+		lint:         *lint || *lintStrict || *captionHints || lintRules != nil,
+		lintRules:    lintRules,
 		captionHints: *captionHints,
 		log:          stdout,
 		warn:         stderr,
@@ -155,6 +163,7 @@ type converter struct {
 	includeRoot  string
 	depsFile     string
 	lint         bool
+	lintRules    map[string]string
 	captionHints bool
 	findings     int
 	log          *os.File
@@ -217,6 +226,25 @@ func symbolMap(files, pairs []string) (map[string]string, error) {
 		symbols[name] = value
 	}
 	return symbols, nil
+}
+
+// lintRuleMap turns the -lint-rule pairs into the engine's rules map, later
+// pairs overriding earlier ones. Rule names and values are the engine's
+// contract and are checked there. Nil when no pair is given, so the engine
+// keeps its defaults.
+func lintRuleMap(pairs []string) (map[string]string, error) {
+	if len(pairs) == 0 {
+		return nil, nil
+	}
+	rules := make(map[string]string, len(pairs))
+	for _, pair := range pairs {
+		name, value, ok := strings.Cut(pair, "=")
+		if !ok || name == "" {
+			return nil, fmt.Errorf("-lint-rule %q: expected NAME=on or NAME=off", pair)
+		}
+		rules[name] = value
+	}
+	return rules, nil
 }
 
 // loadSymbolFile reads one JSON object of name -> string.
@@ -339,6 +367,7 @@ func (c *converter) convertFile(src string) error {
 		Symbols:      c.symbols,
 		Includes:     c.includes,
 		CaptionHints: c.captionHints,
+		LintRules:    c.lintRules,
 	}
 	if c.includes {
 		absolute, err := filepath.Abs(src)

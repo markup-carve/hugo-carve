@@ -87,10 +87,35 @@ hugo-carve: content/post.crv:3:1: unattached-block-attribute: This block attribu
 With `--includes`, the linter also checks every included Carve file and names
 the file of each finding there.
 
-The engine's default rules include hints for non-canonical spellings, such as
-a `---` thematic break where Carve writes `***`, and a caption-looking
-paragraph next to a table or image. `--lint-strict` fails on these hints as
-well. `--caption-hints` only implies `--lint` since Carve 0.2.
+The engine's default rules include a hint for a caption-looking paragraph
+next to a table or image, and `--lint-strict` fails on such hints as well.
+`--caption-hints` only implies `--lint` since Carve 0.2.
+
+### Lint rules
+
+`--lint-rule NAME=on` switches a rule on, `--lint-rule NAME=off` switches it
+off. The flag repeats, a later pair for the same rule wins, and it implies
+`--lint`. Since Carve 0.2.3 the style rules are off unless you switch them on:
+`block-opener-overindented`, `fence-closer-indented`,
+`figure-group-single-panel`, `heading-marker-mixed`,
+`list-item-block-overindented`, `plus-attach`, `slash-emphasis-across-lines`
+and `table-column-arity`. The upgrade hints, such as `thematic-break-spelling`
+for a `---` line where Carve writes `***`, are off too.
+
+```bash
+hugo-carve --content content --lint-strict \
+  --lint-rule heading-marker-mixed=on \
+  --lint-rule thematic-break-spelling=on \
+  --lint-rule caption-looking-paragraph=off
+```
+
+```
+hugo-carve: content/post.crv:1:1: heading-marker-mixed: ...
+```
+
+The engine checks the names and values: an unknown rule or a value other than
+`on` and `off` stops the run with the engine's message, such as
+`carve: option rules: unknown rule no-such-rule`.
 
 Aligned table formatting is not exposed: hugo-carve renders HTML and does not
 format Carve.
