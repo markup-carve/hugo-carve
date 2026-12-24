@@ -2,7 +2,9 @@ package convert
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -17,7 +19,7 @@ import (
 // The Carve 0.2 conformance corpus, driven through Convert.
 //
 // carve `main` has no tests/corpus. Its corpus is spec/0.2/conformance:
-// examples.json (every example of the spec documents) and clause-cases.json
+// examples.json (every example of the spec documents) and the clause cases
 // (inputs a clause decides that no example holds). This test renders every
 // `render` entry of both that states `expected.html` and compares the HTML byte
 // for byte, which is what TestSpecCorpus does for the 0.1 corpus.
@@ -30,7 +32,7 @@ import (
 // and rendering without them would count a binding gap as an engine divergence.
 // Those entries are counted and listed by option, never dropped silently.
 
-// conformanceEntry is the part of an examples.json or clause-cases.json entry
+// conformanceEntry is the part of an examples.json or clause case entry
 // this test reads.
 type conformanceEntry struct {
 	ID         string                     `json:"id"`
@@ -109,6 +111,37 @@ func loadConformance(t *testing.T, path, list string) []conformanceEntry {
 	return entries
 }
 
+// Specs up to 0.2.3 hold all clause cases in one file, later ones in one file per clause,
+// to be read in the order of the case number (conformance README).
+func loadClauseCases(t *testing.T, dir string) []conformanceEntry {
+	t.Helper()
+	files, err := os.ReadDir(filepath.Join(dir, "clause-cases"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return loadConformance(t, filepath.Join(dir, "clause-cases.json"), "cases")
+	}
+	if err != nil {
+		t.Fatalf("CARVE_CONFORMANCE: %v", err)
+	}
+	var entries []conformanceEntry
+	for _, file := range files {
+		if filepath.Ext(file.Name()) == ".json" {
+			entries = append(entries, loadConformance(t, filepath.Join(dir, "clause-cases", file.Name()), "cases")...)
+		}
+	}
+	if len(entries) == 0 {
+		t.Fatal("CARVE_CONFORMANCE: clause-cases/ holds no case file")
+	}
+	number := func(id string) int {
+		n, err := strconv.Atoi(strings.TrimPrefix(id, "CC-"))
+		if err != nil {
+			t.Fatalf("clause case id %q has no number", id)
+		}
+		return n
+	}
+	sort.SliceStable(entries, func(a, b int) bool { return number(entries[a].ID) < number(entries[b].ID) })
+	return entries
+}
+
 // requireWholeExamples checks examples.json against the documents it is
 // generated from: each document in spec/0.2 must hold as many `Example N`
 // headings as the file has entries for it. The reference is the source the
@@ -171,9 +204,9 @@ func TestConformance(t *testing.T) {
 
 	examples := loadConformance(t, filepath.Join(dir, "examples.json"), "examples")
 	requireWholeExamples(t, dir, examples)
-	cases := loadConformance(t, filepath.Join(dir, "clause-cases.json"), "cases")
+	cases := loadClauseCases(t, dir)
 	if len(cases) == 0 {
-		t.Fatalf("%s/clause-cases.json holds no cases", dir)
+		t.Fatalf("%s holds no clause cases", dir)
 	}
 
 	var (
