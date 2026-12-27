@@ -283,3 +283,55 @@ func TestConvert_PageOfAnotherContentDirectoryIsNotForeign(t *testing.T) {
 		t.Errorf("reported %q", logged)
 	}
 }
+
+func TestLeftovers_PageAddedByAnOverlappingRunStays(t *testing.T) {
+	tr := newTree(t, "content/old.crv")
+	tr.run("content", "")
+	tr.remove("content/old.crv")
+	slow, err := openOutputs(tr.path("content"), "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.write("content/old.crv", "# Back\n")
+	tr.write("content/new.crv", "# New\n")
+	tr.run("content", "")
+	slow.reload()
+	if removed, _, err := slow.removeLeftovers(); err != nil || len(removed) != 0 {
+		t.Errorf("removed %v, %v", removed, err)
+	}
+	if err := slow.save(); err != nil {
+		t.Fatal(err)
+	}
+	tr.want(true, "content/old.html", "content/new.html")
+	tr.remove("content/new.crv")
+	tr.run("content", "")
+	tr.want(false, "content/new.html")
+}
+
+func TestConvert_NamesAnUnreadableFileItOverwrites(t *testing.T) {
+	tr := newTree(t, "content/a.crv")
+	tr.run("content", "")
+	tr.write("content/b.crv", "# B\n")
+	tr.write("content/b.html", "mine")
+	if err := os.Chmod(tr.path("content/b.html"), 0o200); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.ReadFile(tr.path("content/b.html")); err == nil {
+		t.Skip("the file system ignores the permission")
+	}
+	if logged := tr.run("content", ""); !strings.Contains(logged, "b.html") {
+		t.Errorf("got %q", logged)
+	}
+}
+
+// As on a file system that ignores case, the old page is found under the new name.
+func TestConvert_RenamedPageIsNotForeign(t *testing.T) {
+	tr := newTree(t, "content/old.crv")
+	tr.run("content", "")
+	tr.remove("content/old.crv")
+	tr.write("content/new.crv", "# Changed\n")
+	tr.rename("content/old.html", "content/new.html")
+	if logged := tr.run("content", ""); logged != "" {
+		t.Errorf("reported %q", logged)
+	}
+}

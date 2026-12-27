@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -37,7 +38,9 @@ type outputs struct {
 	root    string // the output directory, with links resolved
 	key     string // the content directory, relative to root
 	stored  manifest
-	valid   bool // whether the run found a usable manifest
+	valid   bool              // whether the run found a usable manifest
+	before  map[string]string // the pages of this content directory when the run began
+	known   map[string]bool   // the hashes of all pages listed then
 	written map[string]string
 }
 
@@ -82,9 +85,19 @@ func openOutputs(contentDir, outDir string, create bool) (*outputs, error) {
 		key = input
 	}
 
+	key = filepath.ToSlash(key)
 	stored, valid := readManifest(root)
+	known := map[string]bool{}
+	for _, pages := range stored.Inputs {
+		for _, hash := range pages {
+			known[hash] = true
+		}
+	}
 
-	return &outputs{root: root, key: filepath.ToSlash(key), stored: stored, valid: valid, written: map[string]string{}}, nil
+	return &outputs{
+		root: root, key: key, stored: stored, valid: valid,
+		before: maps.Clone(stored.Inputs[key]), known: known, written: map[string]string{},
+	}, nil
 }
 
 // readManifest lists nothing, so that nothing is removed, when the file is
@@ -138,21 +151,18 @@ func (o *outputs) overwritesForeign(page, content string) bool {
 	if !o.valid {
 		return false
 	}
-	current, err := os.ReadFile(o.path(page))
-	if err != nil {
+	path := o.path(page)
+	// Reading a pipe or a device could block, and a write to it replaces nothing.
+	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
 		return false
+	}
+	current, err := os.ReadFile(path)
+	if err != nil {
+		return true
 	}
 	hash := hashOf(current)
-	if hash == hashOf([]byte(content)) || hash == o.written[page] {
-		return false
-	}
-	for _, pages := range o.stored.Inputs {
-		if pages[page] == hash {
-			return false
-		}
-	}
 
-	return true
+	return hash != hashOf([]byte(content)) && hash != o.written[page] && !o.known[hash]
 }
 
 // reload reads the manifest again, because a run of another content directory may
@@ -168,11 +178,12 @@ func (o *outputs) reload() {
 	}
 }
 
-// listed returns the pages of earlier runs that this run did not write.
+// listed returns the pages of earlier runs that this run did not write. A page
+// that another run listed in the meantime can have a source this run did not see.
 func (o *outputs) listed() []string {
 	var pages []string
-	for page := range o.stored.Inputs[o.key] {
-		if _, ok := o.written[page]; !ok {
+	for page, hash := range o.stored.Inputs[o.key] {
+		if _, ok := o.written[page]; !ok && o.before[page] == hash {
 			pages = append(pages, page)
 		}
 	}
