@@ -262,9 +262,11 @@ func escapeShortcodes(html, body string, opts Options) string {
 		return html
 	}
 	for name, value := range opts.Symbols {
+		if !strings.Contains(value, "{{%") || !strings.Contains(html, value) {
+			continue
+		}
 		// An included file can use the symbol too, and its source is not at hand here.
-		used := opts.Includes || strings.Contains(body, ":"+name+":")
-		if used && strings.Contains(value, "{{%") && strings.Contains(html, value) {
+		if opts.Includes || strings.Contains(body, ":"+name+":") {
 			return html
 		}
 	}
