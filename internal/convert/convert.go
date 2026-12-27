@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	carve "github.com/markup-carve/carve-go"
 )
@@ -190,8 +191,9 @@ func convertWithEngineOptions(source string, opts Options, carveOpts carve.Optio
 	engineBody := bodyForEngine(fm, body)
 
 	var (
-		html     string
-		included carve.IncludeResult
+		html        string
+		diagnostics []carve.Diagnostic
+		included    carve.IncludeResult
 	)
 	if opts.Includes {
 		// carve-go refuses an empty or relative IncludeRoot or SourcePath.
@@ -199,9 +201,11 @@ func convertWithEngineOptions(source string, opts Options, carveOpts carve.Optio
 			Root:       opts.IncludeRoot,
 			SourcePath: opts.SourcePath,
 		})
-		html = included.Output
+		html, diagnostics = included.Output, included.Diagnostics
 	} else {
-		html, err = carve.ToHTMLOptions(engineBody, carveOpts)
+		var rendered carve.RenderResult
+		rendered, err = carve.RenderWithDiagnostics(context.Background(), engineBody, carveOpts)
+		html, diagnostics = rendered.HTML, rendered.Diagnostics
 	}
 	if err != nil {
 		// The engine reports the cap it enforced but not always which
@@ -211,6 +215,9 @@ func convertWithEngineOptions(source string, opts Options, carveOpts carve.Optio
 		}
 
 		return Result{}, fmt.Errorf("render carve body: %w", err)
+	}
+	if err := unclosedFrontMatter(diagnostics, source, len(source)-len(engineBody)); err != nil {
+		return Result{}, err
 	}
 	html = strings.TrimRight(html, "\n")
 
@@ -237,13 +244,38 @@ func convertWithEngineOptions(source string, opts Options, carveOpts carve.Optio
 	}, nil
 }
 
-// bodyForEngine keeps a leading bare `---` line of the body as text. Only line
-// one of a document opens a bare front matter block, and the split moved it there.
-// The em dash is what the line renders as, and its three bytes keep offsets and
-// the size a profile caps.
+// ErrUnclosedFrontMatter reports a front matter block without a closing line.
+// The engine reads such a block to the end of the file and renders none of it.
+var ErrUnclosedFrontMatter = errors.New("front matter has no closing `---` line, so everything after it would be lost")
+
+// unclosedFrontMatter turns the engine's diagnostic into an error. shift is
+// what an engine offset lacks to be an offset in source.
+func unclosedFrontMatter(diagnostics []carve.Diagnostic, source string, shift int) error {
+	for _, d := range diagnostics {
+		if d.Code != "unclosed-frontmatter" {
+			continue
+		}
+		if d.File != "" {
+			return fmt.Errorf("%s: %w", d.File, ErrUnclosedFrontMatter)
+		}
+		// The engine counts an invalid byte as the three bytes of U+FFFD.
+		if d.Range != nil && shift+d.Range.StartOffset <= len(source) && utf8.ValidString(source) {
+			return fmt.Errorf("line %d: %w", strings.Count(source[:shift+d.Range.StartOffset], "\n")+1, ErrUnclosedFrontMatter)
+		}
+
+		return ErrUnclosedFrontMatter
+	}
+
+	return nil
+}
+
+// bodyForEngine keeps a leading `---` or `---yaml` line of the body as text. It
+// follows the front matter without a blank line, so it opens no block (C2-B-232),
+// but the split moved it to line one. The em dash is what the dashes render as,
+// and its three bytes keep offsets and the size a profile caps.
 func bodyForEngine(frontMatter, body string) string {
 	first, _, _ := strings.Cut(body, "\n")
-	if frontMatter != "" && isCarveCloser(first) {
+	if frontMatter != "" && (isCarveCloser(first) || isCarveOpener(first)) {
 		return "\u2014" + body[len("---"):]
 	}
 
@@ -335,7 +367,7 @@ func splitFrontMatter(source string) (frontMatter, body string) {
 
 // splitAttributed handles a typed block that follows attribute lines, which is
 // document front matter too. Hugo has no form for the attributes, so they are
-// dropped. A block Hugo could not read stays in the body, where it renders nothing.
+// dropped. hugoFrontMatter rejects a block that Hugo cannot read.
 func splitAttributed(s string) (block, rest string, ok bool) {
 	if !strings.HasPrefix(strings.TrimLeft(s, " \t"), "{") {
 		return "", "", false
@@ -355,15 +387,8 @@ func splitAttributed(s string) (block, rest string, ok bool) {
 	if opener == "" || isCarveCloser(opener) || !opensFrontMatter(s[:start]) {
 		return "", "", false
 	}
-	block, rest, ok = splitFenced(s[start:], isCarveOpener, isCarveCloser)
-	if !ok {
-		return "", "", false
-	}
-	if _, err := hugoFrontMatter(block); err != nil {
-		return "", "", false
-	}
 
-	return block, rest, true
+	return splitFenced(s[start:], isCarveOpener, isCarveCloser)
 }
 
 // opensFrontMatter asks the engine whether lead holds only attributes and line
@@ -483,7 +508,7 @@ func hugoFrontMatter(block string) (string, error) {
 	case "json":
 		object := strings.TrimSpace(content)
 		var probe map[string]json.RawMessage
-		if json.Unmarshal([]byte(object), &probe) != nil {
+		if json.Unmarshal([]byte(object), &probe) != nil || probe == nil {
 			return "", fmt.Errorf("---json front matter is not a JSON object, which is the only JSON front matter Hugo reads")
 		}
 

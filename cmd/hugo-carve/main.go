@@ -274,11 +274,11 @@ func loadSymbolFile(path string) (map[string]string, error) {
 	}
 	symbols := make(map[string]string, len(raw))
 	for name, encoded := range raw {
-		var value string
-		if err := json.Unmarshal(encoded, &value); err != nil {
+		var value *string
+		if err := json.Unmarshal(encoded, &value); err != nil || value == nil {
 			return nil, fmt.Errorf("symbols file %q: value for symbol %q must be a string", path, name)
 		}
-		symbols[name] = value
+		symbols[name] = *value
 	}
 	return symbols, nil
 }
