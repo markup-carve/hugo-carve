@@ -69,9 +69,11 @@ func TestConvert_NonOpenerDashLinesAreBody(t *testing.T) {
 // A format Hugo cannot read stops the build instead of dropping the block.
 func TestConvert_FrontMatterFormatHugoCannotReadIsAnError(t *testing.T) {
 	for source, want := range map[string]string{
-		"---neon\ntitle: T\n---\n\nbody\n": `front matter format "neon" has no Hugo equivalent`,
-		"---json\n[1, 2]\n---\n\nbody\n":   "not a JSON object",
-		"---json\nnull\n---\n\nbody\n":     "not a JSON object",
+		"---neon\ntitle: T\n---\n\nbody\n":   `front matter format "neon" has no Hugo equivalent`,
+		"---json\n[1, 2]\n---\n\nbody\n":     "not a JSON object",
+		"---json\nnull\n---\n\nbody\n":       "not a JSON object",
+		"{#a}\n---json\nnull\n---\n\nbody\n": "not a JSON object",
+		"{#a}\n---neon\nt: T\n---\n\nbody\n": `format "neon"`,
 	} {
 		_, err := Convert(source)
 		if err == nil || !strings.Contains(err.Error(), want) {
@@ -117,7 +119,6 @@ func TestConvert_OtherAttributedBlocksStayInTheBody(t *testing.T) {
 		"{#meta}\n%%%\nnote\n%%%\n---yaml\ntitle: T\n---\n\nbody\n",
 		"{#meta}\n\n---yaml\ntitle: T\n---\n\nbody\n",
 		"{#meta}\n---\ntitle: T\n---\n\nbody\n",
-		"{#meta}\n---neon\ntitle: T\n---\n\nbody\n",
 		"{{ part.crv }}\n---yaml\ntitle: T\n---\n\nbody\n",
 	} {
 		res, err := Convert(source)
@@ -141,8 +142,10 @@ func TestConvert_DashLineAfterFrontMatterFitsTheProfileCap(t *testing.T) {
 // converting it would publish a page without its text.
 func TestConvert_UnclosedFrontMatterIsAnError(t *testing.T) {
 	for source, line := range map[string]string{
-		"---yaml\ntitle: T\n# Lost\n":                               "line 1:",
-		"---\n\nLost\n":                                             "line 1:",
+		"---yaml\ntitle: T\n# Lost\n": "line 1:",
+		"---\n\nLost\n":               "line 1:",
+		// The engine's offsets do not fit a source with invalid bytes.
+		strings.Repeat("\xff", 10) + "\n\n---yaml\n":                "front matter",
 		"{#meta}\n---yaml\ntitle: T\n\nLost\n":                      "line 2:",
 		"---\ntitle: T\n---\n\nKept.\n\n---yaml\nnote: x\n\nLost\n": "line 7:",
 	} {

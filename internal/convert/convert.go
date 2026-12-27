@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	carve "github.com/markup-carve/carve-go"
 )
@@ -257,7 +258,8 @@ func unclosedFrontMatter(diagnostics []carve.Diagnostic, source string, shift in
 		if d.File != "" {
 			return fmt.Errorf("%s: %w", d.File, ErrUnclosedFrontMatter)
 		}
-		if d.Range != nil {
+		// The engine counts an invalid byte as the three bytes of U+FFFD.
+		if d.Range != nil && shift+d.Range.StartOffset <= len(source) && utf8.ValidString(source) {
 			return fmt.Errorf("line %d: %w", strings.Count(source[:shift+d.Range.StartOffset], "\n")+1, ErrUnclosedFrontMatter)
 		}
 
@@ -385,15 +387,8 @@ func splitAttributed(s string) (block, rest string, ok bool) {
 	if opener == "" || isCarveCloser(opener) || !opensFrontMatter(s[:start]) {
 		return "", "", false
 	}
-	block, rest, ok = splitFenced(s[start:], isCarveOpener, isCarveCloser)
-	if !ok {
-		return "", "", false
-	}
-	if _, err := hugoFrontMatter(block); err != nil {
-		return "", "", false
-	}
 
-	return block, rest, true
+	return splitFenced(s[start:], isCarveOpener, isCarveCloser)
 }
 
 // opensFrontMatter asks the engine whether lead holds only attributes and line
