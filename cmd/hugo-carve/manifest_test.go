@@ -285,27 +285,44 @@ func TestConvert_PageOfAnotherContentDirectoryIsNotForeign(t *testing.T) {
 }
 
 func TestLeftovers_PageAddedByAnOverlappingRunStays(t *testing.T) {
-	tr := newTree(t, "content/old.crv")
+	tr := newTree(t, "content/old.crv", "content/gone.crv")
 	tr.run("content", "")
-	tr.remove("content/old.crv")
-	slow, err := openOutputs(tr.path("content"), "", true)
+	tr.remove("content/gone.crv")
+	tr.rename("content/old.crv", "old.crv")
+	devNull, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tr.write("content/old.crv", "# Back\n")
+	defer devNull.Close()
+	slow := &converter{contentDir: tr.path("content"), quiet: true, log: devNull, warn: devNull}
+	if err := slow.walk(); err != nil {
+		t.Fatal(err)
+	}
+	// Its page is the same as before, so a hash would not tell that it is new.
+	tr.rename("old.crv", "content/old.crv")
 	tr.write("content/new.crv", "# New\n")
 	tr.run("content", "")
-	slow.reload()
-	if removed, _, err := slow.removeLeftovers(); err != nil || len(removed) != 0 {
-		t.Errorf("removed %v, %v", removed, err)
-	}
-	if err := slow.save(); err != nil {
+	if err := slow.finishOutputs(false); err != nil {
 		t.Fatal(err)
 	}
 	tr.want(true, "content/old.html", "content/new.html")
+	tr.want(false, "content/gone.html")
 	tr.remove("content/new.crv")
 	tr.run("content", "")
 	tr.want(false, "content/new.html")
+}
+
+func TestConvert_NamesAPageReplacedByAnother(t *testing.T) {
+	tr := newTree(t, "content/a.crv", "content/b.crv")
+	tr.run("content", "")
+	page, err := os.ReadFile(tr.path("content/b.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.write("content/a.html", string(page))
+	if logged := tr.run("content", ""); !strings.Contains(logged, "a.html") {
+		t.Errorf("got %q", logged)
+	}
 }
 
 func TestConvert_NamesAnUnreadableFileItOverwrites(t *testing.T) {

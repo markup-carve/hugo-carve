@@ -316,17 +316,7 @@ func (c *converter) walk() error {
 		return fmt.Errorf("content path %q is not a directory", c.contentDir)
 	}
 
-	var sources []string
-	// The separator makes the walk enter a content directory that is a link.
-	err = filepath.WalkDir(c.contentDir+string(filepath.Separator), func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() && isCarve(d.Name()) {
-			sources = append(sources, path)
-		}
-		return nil
-	})
+	sources, err := c.sources()
 	if err != nil {
 		return err
 	}
@@ -345,6 +335,23 @@ func (c *converter) walk() error {
 	}
 	c.logf("hugo-carve: converted %d Carve file(s)\n", len(sources))
 	return nil
+}
+
+// sources lists the Carve files below the content directory.
+func (c *converter) sources() ([]string, error) {
+	var sources []string
+	// The separator makes the walk enter a content directory that is a link.
+	err := filepath.WalkDir(c.contentDir+string(filepath.Separator), func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && isCarve(d.Name()) {
+			sources = append(sources, path)
+		}
+		return nil
+	})
+
+	return sources, err
 }
 
 func (c *converter) convertFile(src string) error {

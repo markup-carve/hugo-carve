@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -38,9 +37,7 @@ type outputs struct {
 	root    string // the output directory, with links resolved
 	key     string // the content directory, relative to root
 	stored  manifest
-	valid   bool              // whether the run found a usable manifest
-	before  map[string]string // the pages of this content directory when the run began
-	known   map[string]bool   // the hashes of all pages listed then
+	valid   bool // whether the run found a usable manifest
 	written map[string]string
 }
 
@@ -85,19 +82,9 @@ func openOutputs(contentDir, outDir string, create bool) (*outputs, error) {
 		key = input
 	}
 
-	key = filepath.ToSlash(key)
 	stored, valid := readManifest(root)
-	known := map[string]bool{}
-	for _, pages := range stored.Inputs {
-		for _, hash := range pages {
-			known[hash] = true
-		}
-	}
 
-	return &outputs{
-		root: root, key: key, stored: stored, valid: valid,
-		before: maps.Clone(stored.Inputs[key]), known: known, written: map[string]string{},
-	}, nil
+	return &outputs{root: root, key: filepath.ToSlash(key), stored: stored, valid: valid, written: map[string]string{}}, nil
 }
 
 // readManifest lists nothing, so that nothing is removed, when the file is
@@ -162,7 +149,34 @@ func (o *outputs) overwritesForeign(page, content string) bool {
 	}
 	hash := hashOf(current)
 
-	return hash != hashOf([]byte(content)) && hash != o.written[page] && !o.known[hash]
+	return hash != hashOf([]byte(content)) && hash != o.written[page] && !o.isListed(path, page, hash)
+}
+
+// isListed reports whether a run wrote this content to the page, or to a page
+// that has since been renamed to it.
+func (o *outputs) isListed(path, page, hash string) bool {
+	for _, pages := range o.stored.Inputs {
+		if pages[page] == hash {
+			return true
+		}
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	for _, pages := range o.stored.Inputs {
+		for other, otherHash := range pages {
+			if otherHash != hash {
+				continue
+			}
+			otherInfo, err := os.Stat(o.path(other))
+			if errors.Is(err, fs.ErrNotExist) || (err == nil && os.SameFile(info, otherInfo)) {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 // reload reads the manifest again, because a run of another content directory may
@@ -178,12 +192,11 @@ func (o *outputs) reload() {
 	}
 }
 
-// listed returns the pages of earlier runs that this run did not write. A page
-// that another run listed in the meantime can have a source this run did not see.
+// listed returns the pages of earlier runs that this run did not write.
 func (o *outputs) listed() []string {
 	var pages []string
-	for page, hash := range o.stored.Inputs[o.key] {
-		if _, ok := o.written[page]; !ok && o.before[page] == hash {
+	for page := range o.stored.Inputs[o.key] {
+		if _, ok := o.written[page]; !ok {
 			pages = append(pages, page)
 		}
 	}
@@ -192,10 +205,9 @@ func (o *outputs) listed() []string {
 	return pages
 }
 
-// removeLeftovers removes the listed pages this run did not write. A page that
-// changed since, or that a link leads to, stays and is no longer listed.
-func (o *outputs) removeLeftovers() (removed, kept []string, err error) {
-	leftovers := o.listed()
+// removeLeftovers removes the given listed pages. A page that changed since, or
+// that a link leads to, stays and is no longer listed.
+func (o *outputs) removeLeftovers(leftovers []string) (removed, kept []string, err error) {
 	pages := o.stored.Inputs[o.key]
 	inUse := o.inUse(len(leftovers) > 0)
 	for _, page := range leftovers {
@@ -300,7 +312,7 @@ func (o *outputs) save() error {
 
 // clean removes every listed page of the content directory.
 func (c *converter) cleanOutputs(sources []string) error {
-	removed, kept, err := c.outputs.removeLeftovers()
+	removed, kept, err := c.outputs.removeLeftovers(c.outputs.listed())
 	for _, page := range removed {
 		c.logf("  - removed %s\n", c.shownPath(page))
 	}
@@ -336,8 +348,10 @@ func (c *converter) finishOutputs(failed bool) error {
 	c.outputs.reload()
 	var err error
 	if !failed {
-		var removed, kept []string
-		removed, kept, err = c.outputs.removeLeftovers()
+		var leftovers, removed, kept []string
+		if leftovers, err = c.withoutSource(c.outputs.listed()); err == nil {
+			removed, kept, err = c.outputs.removeLeftovers(leftovers)
+		}
 		for _, page := range removed {
 			c.logf("  - removed %s: its source is gone\n", c.shownPath(page))
 		}
@@ -348,6 +362,28 @@ func (c *converter) finishOutputs(failed bool) error {
 	}
 
 	return nil
+}
+
+// withoutSource returns the pages that have no source now. An overlapping run can
+// have converted one that was added after this run looked for sources.
+func (c *converter) withoutSource(pages []string) ([]string, error) {
+	if len(pages) == 0 {
+		return nil, nil
+	}
+	sources, err := c.sources()
+	if err != nil {
+		return nil, err
+	}
+	current := map[string]bool{}
+	for _, src := range sources {
+		page, err := c.pageOf(src)
+		if err != nil {
+			return nil, err
+		}
+		current[page] = true
+	}
+
+	return slices.DeleteFunc(pages, func(page string) bool { return current[page] }), nil
 }
 
 func (c *converter) reportKept(pages []string) {
