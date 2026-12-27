@@ -455,7 +455,7 @@
 /* Code-group (codeGroup extension): CSS-only radio tabs. The render emits
    all <input.code-group-radio>+<label> first, then the <div.code-group-panel>s,
    so :checked ~ nth-of-type wires each tab to its panel. Positions 1 to 12 are
-   listed; a later tab shows every panel from 13 on. Static output has no radio,
+   listed; a later tab shows every panel from 13 on, each with its name. Static output has no radio,
    so nothing is hidden. */
 /* `position: relative` so the visually-hidden radio is contained in the widget;
    otherwise focusing it on tab click scrolls the page to wherever it landed. */
@@ -486,3 +486,7 @@
 .carve-content .code-group-radio:nth-of-type(11):checked ~ .code-group-panel:nth-of-type(11),
 .carve-content .code-group-radio:nth-of-type(12):checked ~ .code-group-panel:nth-of-type(12),
 .carve-content .code-group-radio:nth-of-type(n + 13):checked ~ .code-group-panel:nth-of-type(n + 13) { display: block; }
+.carve-content .code-group-radio:nth-of-type(n + 13):checked ~ .code-group-panel:nth-of-type(n + 13)::before {
+  content: attr(aria-label); display: block; padding: 4px 12px; font-size: 13px; font-weight: 600;
+  color: var(--vp-c-text-2);
+}
