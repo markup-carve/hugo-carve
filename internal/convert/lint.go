@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -30,8 +31,8 @@ type Finding struct {
 //
 // With Includes on, the pass also lints every included Carve file.
 func Lint(source string, opts Options) ([]Finding, error) {
-	_, body := splitFrontMatter(source)
-	head := source[:len(source)-len(body)]
+	fm, body := splitFrontMatter(source)
+	body = bodyForEngine(fm, body)
 
 	// 0.2 lint reads no extensions (C2-W-109), so opts.Extensions does not apply.
 	lintOpts := carve.LintOptions{Rules: opts.LintRules}
@@ -50,30 +51,60 @@ func Lint(source string, opts Options) ([]Finding, error) {
 		return nil, err
 	}
 	findings := make([]Finding, 0, len(found))
+	own := newLineIndex(source)
+	included := map[string]*lineIndex{}
 	for _, d := range found {
 		finding := Finding{File: d.File, Rule: d.Code, Message: d.Message}
-		text, prefix := source, len(head)
+		lines, prefix := own, len(source)-len(body)
 		if d.File != "" && d.File != page {
-			blob, err := os.ReadFile(filepath.Join(opts.IncludeRoot, filepath.FromSlash(d.File)))
-			if err != nil {
-				return nil, fmt.Errorf("read included file %q: %w", d.File, err)
+			if included[d.File] == nil {
+				blob, err := os.ReadFile(filepath.Join(opts.IncludeRoot, filepath.FromSlash(d.File)))
+				if err != nil {
+					return nil, fmt.Errorf("read included file %q: %w", d.File, err)
+				}
+				included[d.File] = newLineIndex(string(blob))
 			}
-			text, prefix = string(blob), 0
+			lines, prefix = included[d.File], 0
 		} else {
 			finding.File = ""
 		}
 		if d.Range != nil {
-			finding.Line, finding.Column = position(text, prefix+d.Range.StartOffset)
+			finding.Line, finding.Column = lines.position(prefix + d.Range.StartOffset)
 		}
 		findings = append(findings, finding)
 	}
 	return findings, nil
 }
 
-// position turns a byte offset into a 1-based line and codepoint column.
-func position(text string, offset int) (int, int) {
-	offset = min(max(offset, 0), len(text))
-	before := text[:offset]
-	lineStart := strings.LastIndex(before, "\n") + 1
-	return strings.Count(before, "\n") + 1, utf8.RuneCountInString(before[lineStart:]) + 1
+// lineIndex holds the byte offset at which each line of a text starts.
+type lineIndex struct {
+	text   string
+	starts []int
+}
+
+func newLineIndex(text string) *lineIndex {
+	starts := []int{0}
+	for i := range len(text) {
+		if text[i] == '\n' {
+			starts = append(starts, i+1)
+		}
+	}
+
+	return &lineIndex{text: text, starts: starts}
+}
+
+// position turns a byte offset into a 1-based line and codepoint column. A
+// leading BOM takes no column.
+func (l *lineIndex) position(offset int) (int, int) {
+	offset = min(max(offset, 0), len(l.text))
+	line, found := slices.BinarySearch(l.starts, offset)
+	if !found {
+		line--
+	}
+	before := l.text[l.starts[line]:offset]
+	if line == 0 {
+		before = strings.TrimPrefix(before, "\uFEFF")
+	}
+
+	return line + 1, utf8.RuneCountInString(before) + 1
 }

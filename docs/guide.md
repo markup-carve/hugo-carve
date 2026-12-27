@@ -125,14 +125,15 @@ format Carve.
 Hugo must pass generated HTML through unchanged:
 
 ```toml
-ignoreFiles = ['\.crv$']
+ignoreFiles = ['(?i)\.crv$']
 
 [security]
-allowContent = ['^text/html$']
+allowContent = ['^text/html$', '^text/markdown$']
 ```
 
 `ignoreFiles` keeps raw Carve sources out of `public/`, and `allowContent`
-permits generated HTML content pages. Keep `ignoreFiles` above `[security]`:
+permits generated HTML content pages. The list has to name every content format
+the site uses: with `'^text/html$'` alone, Hugo rejects Markdown pages. Keep `ignoreFiles` above `[security]`:
 below it, TOML reads it as `security.ignoreFiles` and Hugo ignores it. Raw HTML
 authored in Carve is escaped unless you run `hugo-carve --raw-html`.
 

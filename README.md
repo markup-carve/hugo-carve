@@ -15,13 +15,13 @@ go install github.com/markup-carve/hugo-carve/cmd/hugo-carve@latest
 
 ## Usage
 
-Add this to your site's `hugo.toml`, above any `[table]`. Hugo refuses HTML content pages without it, and `ignoreFiles` keeps the raw `.crv` sources out of `public/`:
+Add this to your site's `hugo.toml`, above any `[table]`. Hugo refuses HTML content pages without `allowContent`, which has to list every content format the site uses, and `ignoreFiles` keeps the raw `.crv` sources out of `public/`:
 
 ```toml
-ignoreFiles = ['\.crv$']
+ignoreFiles = ['(?i)\.crv$']
 
 [security]
-allowContent = ['^text/html$']
+allowContent = ['^text/html$', '^text/markdown$']
 ```
 
 Then convert and build:

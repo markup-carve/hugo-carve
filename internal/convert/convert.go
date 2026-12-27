@@ -9,9 +9,11 @@
 package convert
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	carve "github.com/markup-carve/carve-go"
@@ -26,7 +28,7 @@ type Result struct {
 	// BodyHTML is the rendered HTML of the Carve body.
 	BodyHTML string
 	// Output is the full file content to write: front matter (if any),
-	// a blank line, then the rendered HTML.
+	// a blank line, then the rendered HTML with shortcodes in code escaped.
 	Output string
 	// Warnings are the include degradations the engine reported. Empty
 	// whenever expansion was off.
@@ -185,6 +187,7 @@ func convertWithEngineOptions(source string, opts Options, carveOpts carve.Optio
 	if err != nil {
 		return Result{}, err
 	}
+	engineBody := bodyForEngine(fm, body)
 
 	var (
 		html     string
@@ -192,13 +195,13 @@ func convertWithEngineOptions(source string, opts Options, carveOpts carve.Optio
 	)
 	if opts.Includes {
 		// carve-go refuses an empty or relative IncludeRoot or SourcePath.
-		included, err = carve.RenderWithIncludes(body, carve.OutputHTML, carveOpts, carve.Include{
+		included, err = carve.RenderWithIncludes(engineBody, carve.OutputHTML, carveOpts, carve.Include{
 			Root:       opts.IncludeRoot,
 			SourcePath: opts.SourcePath,
 		})
 		html = included.Output
 	} else {
-		html, err = carve.ToHTMLOptions(body, carveOpts)
+		html, err = carve.ToHTMLOptions(engineBody, carveOpts)
 	}
 	if err != nil {
 		// The engine reports the cap it enforced but not always which
@@ -221,7 +224,7 @@ func convertWithEngineOptions(source string, opts Options, carveOpts carve.Optio
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString(html)
+	b.WriteString(escapeShortcodes(html, body, opts))
 	b.WriteString("\n")
 
 	return Result{
@@ -232,6 +235,50 @@ func convertWithEngineOptions(source string, opts Options, carveOpts carve.Optio
 		Dependencies:       included.Dependencies,
 		SuppressedWarnings: included.SuppressedWarnings,
 	}, nil
+}
+
+// bodyForEngine keeps a leading bare `---` line of the body as text. Only line
+// one of a document opens a bare front matter block, and the split moved it there.
+func bodyForEngine(frontMatter, body string) string {
+	first, _, _ := strings.Cut(body, "\n")
+	if frontMatter != "" && isCarveCloser(first) {
+		return "\n" + body
+	}
+
+	return body
+}
+
+var (
+	codeElement     = regexp.MustCompile(`(?s)<pre[ >].*?</pre>|<code[ >].*?</code>`)
+	shortcodeOpener = regexp.MustCompile(`\{\{%(?:/\*)?`)
+)
+
+// escapeShortcodes keeps Hugo from running a `{{%` that a page shows as code.
+// The engine already writes `{{<` as `{{&lt;`. Hugo's own escape, `{{%/*`, is
+// left for Hugo to undo, and code authored as raw HTML is the author's.
+func escapeShortcodes(html, body string, opts Options) string {
+	// Raw code from an included file cannot be told apart from rendered code.
+	if !strings.Contains(html, "{{%") || (opts.RawHTML && opts.Includes) {
+		return html
+	}
+	authored := map[string]bool{}
+	if opts.RawHTML {
+		for _, code := range codeElement.FindAllString(body, -1) {
+			authored[code] = true
+		}
+	}
+
+	return codeElement.ReplaceAllStringFunc(html, func(code string) string {
+		if authored[code] {
+			return code
+		}
+		return shortcodeOpener.ReplaceAllStringFunc(code, func(opener string) string {
+			if strings.HasSuffix(opener, "*") {
+				return opener
+			}
+			return "&#123;{%"
+		})
+	})
 }
 
 // splitFrontMatter separates a leading front matter block from the body.
@@ -259,7 +306,72 @@ func splitFrontMatter(source string) (frontMatter, body string) {
 		return prefix + block, rest
 	}
 
+	if block, rest, ok := splitAttributed(trimmed); ok {
+		return prefix + block, rest
+	}
+
 	return "", source
+}
+
+// splitAttributed handles a typed block that follows attribute lines, which is
+// document front matter too. Hugo has no form for the attributes, so they are
+// dropped. A block Hugo could not read stays in the body, where it renders nothing.
+func splitAttributed(s string) (block, rest string, ok bool) {
+	if !strings.HasPrefix(s, "{") {
+		return "", "", false
+	}
+	start := 0
+	for line := range strings.Lines(s) {
+		if strings.TrimSpace(line) == "" {
+			return "", "", false
+		}
+		if isCarveOpener(line) {
+			break
+		}
+		start += len(line)
+	}
+	// A bare opener counts only on line one.
+	opener, _, _ := strings.Cut(s[start:], "\n")
+	if opener == "" || isCarveCloser(opener) || !opensFrontMatter(s[:start]) {
+		return "", "", false
+	}
+	block, rest, ok = splitFenced(s[start:], isCarveOpener, isCarveCloser)
+	if !ok {
+		return "", "", false
+	}
+	if _, err := hugoFrontMatter(block); err != nil {
+		return "", "", false
+	}
+
+	return block, rest, true
+}
+
+// opensFrontMatter asks the engine whether lead holds only attributes, so that
+// a typed block right after it is the front matter of the document.
+func opensFrontMatter(lead string) bool {
+	parsed, err := carve.Parse(context.Background(), lead+"---yaml\n---\n", carve.Options{})
+	if err != nil {
+		return false
+	}
+	var tree struct {
+		Children []struct {
+			Type string `json:"type"`
+		} `json:"children"`
+	}
+
+	return json.Unmarshal(parsed.Tree, &tree) == nil && len(tree.Children) == 1 && tree.Children[0].Type == "frontmatter"
+}
+
+// UnexpandedIncludes returns the include directives of a page that is
+// converted without expansion. None of them was read.
+func UnexpandedIncludes(source, file string) ([]carve.IncludeDependency, error) {
+	fm, body := splitFrontMatter(source)
+	parsed, err := carve.Parse(context.Background(), bodyForEngine(fm, body), carve.Options{})
+	if err != nil {
+		return nil, err
+	}
+
+	return carve.IncludeDependencies(context.Background(), parsed.Tree, file)
 }
 
 // splitFenced handles delimited front matter. The opening delimiter must be

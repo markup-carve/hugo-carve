@@ -48,8 +48,15 @@ foo.crv  ──hugo-carve──▶  foo.html  ──hugo──▶  public/foo/in
    WASI build of `carve-rs` driven by the pure-Go wazero runtime: no cgo, no
    external binary).
 3. The front matter (TOML `+++`, YAML `---`, or JSON `{ ... }`) is preserved
-   exactly. Hugo reads it for `title`, `date`, params, etc.
+   exactly. Hugo reads it for `title`, `date`, params, etc. A typed Carve
+   opener such as `---yaml` becomes the delimiter Hugo reads, and attribute
+   lines before it, such as `{#meta}`, are dropped.
 4. The result is written as a `.html` content page that Hugo serves verbatim.
+
+A shortcode written in code, such as `{{% note %}}` in a code block, is shown and
+not run: its first brace is written as `&#123;`. Hugo's own escape
+`{{%/* note */%}}` still works, and so do shortcodes in raw HTML with `--raw-html`.
+With `--raw-html` and `--includes` together, nothing is escaped.
 
 The converter is **idempotent**: it always reconverts from the `.crv` source,
 so re-running it produces identical output. HTML files without a matching Carve
@@ -197,9 +204,10 @@ from, as with any shell tool, and so does the default derived from `--content`.
 Front matter is split off before the body reaches the engine, and the directive
 still resolves from where the page actually lives.
 
-A target that cannot be read leaves the directive as written and prints a line
-naming the page. The message does not say whether the file was missing or
-refused by containment, so a page cannot be used to probe the filesystem.
+A target that cannot be read leaves the directive as written and prints two lines
+naming the page. The first gives the cause, such as `include-not-found` or
+`include-outside-root`, and the second, `include-unresolved`, reports the lost
+content. The page itself does not show the cause.
 
 A directive can take part of a file. `@region:name` keeps the lines between
 `%% #region name` and `%% #endregion name`, and `@lines:start-end` keeps a line
@@ -233,7 +241,7 @@ hugo-carve: content/page.crv: parts/frag.crv:3:1: unattached-block-attribute: ..
 ```
 
 Included files are relative to the include root. An include that cannot be expanded
-is reported once, by the include warning above, and not again by the linter.
+is reported by the include warnings above, and not again by the linter.
 
 ### Knowing when to run again
 
@@ -253,7 +261,8 @@ is reported once, by the include warning above, and not again by the linter.
 written, because no host path was ever established for one, so those cannot be
 watched. An entry carrying `"incomplete": true` means the engine's diagnostic
 cap was reached and `unresolved` is a sample; rebuild unconditionally rather
-than trusting it.
+than trusting it. Without `--includes` nothing is read, so every directive of a page is
+listed under `unresolved`.
 
 There is no call into Hugo's own dependency tracker, and there cannot be: Hugo
 runs as a separate process after this one and exposes no plugin API. The
@@ -445,19 +454,20 @@ set of rules here to disagree with the engine's.
 Hugo denies raw `text/html` page content by default
 (`security.allowContent` defaults to `['! ^text/html$']`). Because the
 converter produces HTML content pages, you must allow `text/html` in your site
-config:
+config. The list replaces the default, so name the other content formats of the
+site too, such as Markdown. A page in a format it does not name stops the build:
 
 ```toml
 # hugo.toml
 [security]
-  allowContent = ['^text/html$']
+  allowContent = ['^text/html$', '^text/markdown$']
 ```
 
 It is also recommended to stop Hugo from copying the raw `.crv` sources into the
 built site (they sit next to the generated `.html`):
 
 ```toml
-ignoreFiles = ['\.crv$']
+ignoreFiles = ['(?i)\.crv$']
 ```
 
 ## Sample
