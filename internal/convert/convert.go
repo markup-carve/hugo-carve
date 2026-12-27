@@ -190,8 +190,9 @@ func convertWithEngineOptions(source string, opts Options, carveOpts carve.Optio
 	engineBody := bodyForEngine(fm, body)
 
 	var (
-		html     string
-		included carve.IncludeResult
+		html        string
+		diagnostics []carve.Diagnostic
+		included    carve.IncludeResult
 	)
 	if opts.Includes {
 		// carve-go refuses an empty or relative IncludeRoot or SourcePath.
@@ -199,9 +200,11 @@ func convertWithEngineOptions(source string, opts Options, carveOpts carve.Optio
 			Root:       opts.IncludeRoot,
 			SourcePath: opts.SourcePath,
 		})
-		html = included.Output
+		html, diagnostics = included.Output, included.Diagnostics
 	} else {
-		html, err = carve.ToHTMLOptions(engineBody, carveOpts)
+		var rendered carve.RenderResult
+		rendered, err = carve.RenderWithDiagnostics(context.Background(), engineBody, carveOpts)
+		html, diagnostics = rendered.HTML, rendered.Diagnostics
 	}
 	if err != nil {
 		// The engine reports the cap it enforced but not always which
@@ -211,6 +214,9 @@ func convertWithEngineOptions(source string, opts Options, carveOpts carve.Optio
 		}
 
 		return Result{}, fmt.Errorf("render carve body: %w", err)
+	}
+	if err := unclosedFrontMatter(diagnostics, source, len(source)-len(engineBody)); err != nil {
+		return Result{}, err
 	}
 	html = strings.TrimRight(html, "\n")
 
@@ -235,6 +241,30 @@ func convertWithEngineOptions(source string, opts Options, carveOpts carve.Optio
 		Dependencies:       included.Dependencies,
 		SuppressedWarnings: included.SuppressedWarnings,
 	}, nil
+}
+
+// ErrUnclosedFrontMatter reports a front matter block without a closing line.
+// The engine reads such a block to the end of the file and renders none of it.
+var ErrUnclosedFrontMatter = errors.New("front matter has no closing `---` line, so everything after it would be lost")
+
+// unclosedFrontMatter turns the engine's diagnostic into an error. shift is
+// what an engine offset lacks to be an offset in source.
+func unclosedFrontMatter(diagnostics []carve.Diagnostic, source string, shift int) error {
+	for _, d := range diagnostics {
+		if d.Code != "unclosed-frontmatter" {
+			continue
+		}
+		if d.File != "" {
+			return fmt.Errorf("%s: %w", d.File, ErrUnclosedFrontMatter)
+		}
+		if d.Range != nil {
+			return fmt.Errorf("line %d: %w", strings.Count(source[:shift+d.Range.StartOffset], "\n")+1, ErrUnclosedFrontMatter)
+		}
+
+		return ErrUnclosedFrontMatter
+	}
+
+	return nil
 }
 
 // bodyForEngine keeps a leading bare `---` line of the body as text. Only line
@@ -483,7 +513,7 @@ func hugoFrontMatter(block string) (string, error) {
 	case "json":
 		object := strings.TrimSpace(content)
 		var probe map[string]json.RawMessage
-		if json.Unmarshal([]byte(object), &probe) != nil {
+		if json.Unmarshal([]byte(object), &probe) != nil || probe == nil {
 			return "", fmt.Errorf("---json front matter is not a JSON object, which is the only JSON front matter Hugo reads")
 		}
 

@@ -50,7 +50,8 @@ foo.crv  ──hugo-carve──▶  foo.html  ──hugo──▶  public/foo/in
 3. The front matter (TOML `+++`, YAML `---`, or JSON `{ ... }`) is preserved
    exactly. Hugo reads it for `title`, `date`, params, etc. A typed Carve
    opener such as `---yaml` becomes the delimiter Hugo reads, and attribute
-   lines before it, such as `{#meta}`, are dropped.
+   lines before it, such as `{#meta}`, are dropped. A block without its closing
+   line stops the run, because Carve reads it to the end of the file.
 4. The result is written as a `.html` content page that Hugo serves verbatim.
 
 A shortcode written in code, such as `{{% note %}}` in a code block, is shown and

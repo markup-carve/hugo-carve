@@ -250,7 +250,7 @@ func TestConformance(t *testing.T) {
 		got, err := convertWithEngineOptions(*e.Input, Options{}, opts)
 		if err != nil {
 			// A front matter block Hugo cannot read is refused by design.
-			if fm, _ := splitFrontMatter(*e.Input); fm != "" {
+			if fm, _ := splitFrontMatter(*e.Input); fm != "" || errors.Is(err, ErrUnclosedFrontMatter) {
 				frontMatter++
 				return
 			}

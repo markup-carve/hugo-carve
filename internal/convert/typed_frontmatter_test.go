@@ -1,6 +1,9 @@
 package convert
 
 import (
+	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -52,7 +55,6 @@ func TestConvert_NonOpenerDashLinesAreBody(t *testing.T) {
 		"---\tyaml\ntitle: T\n---\n\nbody\n",
 		"---ya-ml\ntitle: T\n---\n\nbody\n",
 		"----\ntitle: T\n---\n\nbody\n",
-		"---yaml\ntitle: T\n\nbody\n",
 	} {
 		res, err := Convert(source)
 		if err != nil {
@@ -69,6 +71,7 @@ func TestConvert_FrontMatterFormatHugoCannotReadIsAnError(t *testing.T) {
 	for source, want := range map[string]string{
 		"---neon\ntitle: T\n---\n\nbody\n": `front matter format "neon" has no Hugo equivalent`,
 		"---json\n[1, 2]\n---\n\nbody\n":   "not a JSON object",
+		"---json\nnull\n---\n\nbody\n":     "not a JSON object",
 	} {
 		_, err := Convert(source)
 		if err == nil || !strings.Contains(err.Error(), want) {
@@ -131,5 +134,32 @@ func TestConvert_DashLineAfterFrontMatterFitsTheProfileCap(t *testing.T) {
 	body := "---\n" + strings.Repeat("a", 9_996)
 	if _, err := ConvertWithOptions("---\ntitle: T\n---\n"+body, Options{Profile: "minimal"}); err != nil {
 		t.Error(err)
+	}
+}
+
+// The engine reads an unclosed block to the end of the file (C2-B-163), so
+// converting it would publish a page without its text.
+func TestConvert_UnclosedFrontMatterIsAnError(t *testing.T) {
+	for source, line := range map[string]string{
+		"---yaml\ntitle: T\n# Lost\n":                               "line 1:",
+		"---\n\nLost\n":                                             "line 1:",
+		"{#meta}\n---yaml\ntitle: T\n\nLost\n":                      "line 2:",
+		"---\ntitle: T\n---\n\nKept.\n\n---yaml\nnote: x\n\nLost\n": "line 7:",
+	} {
+		_, err := Convert(source)
+		if !errors.Is(err, ErrUnclosedFrontMatter) || !strings.HasPrefix(err.Error(), line) {
+			t.Errorf("Convert(%q) error = %v, want it at %s", source, err, line)
+		}
+	}
+}
+
+func TestConvert_UnclosedFrontMatterInAnIncludeNamesTheFile(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "frag.crv"), []byte("---yaml\nx: 1\n\nLost\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ConvertWithOptions("{{ frag.crv }}\n", Options{Includes: true, IncludeRoot: root, SourcePath: filepath.Join(root, "page.crv")})
+	if !errors.Is(err, ErrUnclosedFrontMatter) || !strings.HasPrefix(err.Error(), "frag.crv: ") {
+		t.Errorf("error = %v, want it to name frag.crv", err)
 	}
 }
