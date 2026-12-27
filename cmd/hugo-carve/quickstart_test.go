@@ -44,6 +44,9 @@ func TestReadmeQuickStartBuildsASite(t *testing.T) {
 		"<!doctype html><title>{{ .Title }}</title>{{ .Content }}\n")
 	writeFile(t, filepath.Join(site, "content", "demo.crv"),
 		"---yaml\ntitle: Carve Feature Demo\ndate: 2026-06-02\n---\n\n# Carve Feature Demo\n\nSome *bold* text.\n")
+	writeFile(t, filepath.Join(site, "content", "existing.md"), "---\ntitle: Existing\n---\nMarkdown *text*.\n")
+	writeFile(t, filepath.Join(site, "content", "upper", "index.CRV"), "# Upper\n")
+	writeFile(t, filepath.Join(site, "content", "shortcode.crv"), "```text\n{{% example_widget %}} {{%/* hugo */%}}\n```\n")
 
 	devNull, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
 	if err != nil {
@@ -64,8 +67,21 @@ func TestReadmeQuickStartBuildsASite(t *testing.T) {
 			t.Errorf("page lacks %q:\n%s", want, page)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(site, "public", "demo.crv")); err == nil {
-		t.Error("the raw .crv source was published")
+	for _, source := range []string{"demo.crv", "upper/index.CRV"} {
+		if _, err := os.Stat(filepath.Join(site, "public", source)); err == nil {
+			t.Errorf("the raw source %s was published", source)
+		}
+	}
+	for path, want := range map[string]string{
+		"existing":  "<em>text</em>",
+		"shortcode": "&#123;{% example_widget %}} {{% hugo %}}",
+	} {
+		page, err := os.ReadFile(filepath.Join(site, "public", path, "index.html"))
+		if err != nil {
+			t.Errorf("hugo wrote no %s page: %v", path, err)
+		} else if !strings.Contains(string(page), want) {
+			t.Errorf("%s page lacks %q:\n%s", path, want, page)
+		}
 	}
 }
 

@@ -76,3 +76,60 @@ func TestConvert_FrontMatterFormatHugoCannotReadIsAnError(t *testing.T) {
 		}
 	}
 }
+
+// A `---` line after the front matter is text (C2-B-161), not a second block.
+func TestConvert_DashLineAfterFrontMatterKeepsTheBody(t *testing.T) {
+	for _, head := range []string{
+		"---yaml\ntitle: T\n---\n", "---\ntitle: T\n---\n", "+++\ntitle = \"T\"\n+++\n", "---\r\ntitle: T\r\n---\r\n",
+	} {
+		res, err := Convert(head + "---\n\n# Keep me\n")
+		if err != nil {
+			t.Fatalf("Convert(%q): %v", head, err)
+		}
+		if !strings.Contains(res.BodyHTML, "<p>\u2014</p>") || !strings.Contains(res.BodyHTML, "<h1>Keep me</h1>") {
+			t.Errorf("after %q the body is %q", head, res.BodyHTML)
+		}
+	}
+}
+
+// Attributes may precede a typed block that opens the document (C2-B-161, C2-B-233).
+func TestConvert_AttributedFrontMatterReachesHugo(t *testing.T) {
+	const want = "---\ntitle: T\ndraft: true\n---\n"
+	for _, lead := range []string{"{#meta}\n", "{#meta}\n{.a}\n", "  {#meta} \n", "\t{#meta}\n", "\uFEFF{#meta}\n", "{#meta}\n%% note\n", "{#meta}\n%% note\n{.a}\n"} {
+		source := lead + "---yaml\ntitle: T\ndraft: true\n---\n\n# Body\n"
+		res, err := Convert(source)
+		if err != nil {
+			t.Fatalf("Convert(%q): %v", source, err)
+		}
+		if strings.TrimPrefix(res.FrontMatter, "\uFEFF") != want || !strings.Contains(res.BodyHTML, "<h1>Body</h1>") {
+			t.Errorf("Convert(%q) = front matter %q, body %q", source, res.FrontMatter, res.BodyHTML)
+		}
+	}
+}
+
+func TestConvert_OtherAttributedBlocksStayInTheBody(t *testing.T) {
+	for _, source := range []string{
+		"\n---yaml\ntitle: T\n---\n\nbody\n",
+		"%% note\n---yaml\ntitle: T\n---\n\nbody\n",
+		"{#meta}\n%%%\nnote\n%%%\n---yaml\ntitle: T\n---\n\nbody\n",
+		"{#meta}\n\n---yaml\ntitle: T\n---\n\nbody\n",
+		"{#meta}\n---\ntitle: T\n---\n\nbody\n",
+		"{#meta}\n---neon\ntitle: T\n---\n\nbody\n",
+		"{{ part.crv }}\n---yaml\ntitle: T\n---\n\nbody\n",
+	} {
+		res, err := Convert(source)
+		if err != nil {
+			t.Fatalf("Convert(%q): %v", source, err)
+		}
+		if res.FrontMatter != "" || !strings.Contains(res.BodyHTML, "body") {
+			t.Errorf("Convert(%q) = front matter %q, body %q", source, res.FrontMatter, res.BodyHTML)
+		}
+	}
+}
+
+func TestConvert_DashLineAfterFrontMatterFitsTheProfileCap(t *testing.T) {
+	body := "---\n" + strings.Repeat("a", 9_996)
+	if _, err := ConvertWithOptions("---\ntitle: T\n---\n"+body, Options{Profile: "minimal"}); err != nil {
+		t.Error(err)
+	}
+}

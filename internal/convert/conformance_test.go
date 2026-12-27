@@ -43,6 +43,7 @@ type conformanceEntry struct {
 	Files      json.RawMessage            `json:"files"`
 	Tree       json.RawMessage            `json:"tree"`
 	Options    map[string]json.RawMessage `json:"options"`
+	Host       json.RawMessage            `json:"host"`
 	Expected   struct {
 		HTML *string `json:"html"`
 	} `json:"expected"`
@@ -235,6 +236,9 @@ func TestConformance(t *testing.T) {
 			return
 		case len(e.Files) > 0:
 			outOfScope["include files"]++
+			return
+		case len(e.Host) > 0:
+			outOfScope["host behavior"]++
 			return
 		}
 		opts, missing := conformanceOptions(e.Options)

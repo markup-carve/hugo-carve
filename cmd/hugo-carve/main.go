@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	carve "github.com/markup-carve/carve-go"
 	"github.com/markup-carve/hugo-carve/internal/convert"
 )
 
@@ -396,6 +397,13 @@ func (c *converter) convertFile(src string) error {
 		return fmt.Errorf("convert %q: %w", src, err)
 	}
 	c.recordIncludes(src, res)
+	if c.depsFile != "" && !c.includes {
+		unread, err := convert.UnexpandedIncludes(string(srcBytes), filepath.ToSlash(src))
+		if err != nil {
+			return fmt.Errorf("dependencies of %q: %w", src, err)
+		}
+		c.recordDeps(src, unread, false)
+	}
 
 	if dir := filepath.Dir(out); dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -449,8 +457,12 @@ func (c *converter) recordIncludes(src string, res convert.Result) {
 		fmt.Fprintf(c.warn, "hugo-carve: %s: %d further include warnings suppressed; rebuild unconditionally\n",
 			src, res.SuppressedWarnings)
 	}
-	entry := pageDeps{Page: src, Targets: []string{}, Incomplete: res.SuppressedWarnings > 0}
-	for _, d := range res.Dependencies {
+	c.recordDeps(src, res.Dependencies, res.SuppressedWarnings > 0)
+}
+
+func (c *converter) recordDeps(src string, deps []carve.IncludeDependency, incomplete bool) {
+	entry := pageDeps{Page: src, Targets: []string{}, Incomplete: incomplete}
+	for _, d := range deps {
 		if d.Resolved {
 			entry.Targets = append(entry.Targets, d.HostPath)
 			continue

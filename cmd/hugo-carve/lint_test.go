@@ -1,8 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -217,5 +219,25 @@ func TestLint_StrictFailsOnAnUnresolvedInclude(t *testing.T) {
 	}
 	if n := strings.Count(logged, "include-unresolved"); n != 1 {
 		t.Errorf("expected one report, got %d in %q", n, logged)
+	}
+}
+
+// C2-N-083: a directive nothing resolved is still a dependency of the page.
+func TestDeps_WithoutIncludesListsTheDirectives(t *testing.T) {
+	content := lintSite(t, "---\ntitle: T\n---\n\n{{ about.crv }}\n")
+	manifest := filepath.Join(t.TempDir(), "deps.json")
+	if _, err := runCapture(t, "--content", content, "--deps", manifest); err != nil {
+		t.Fatal(err)
+	}
+	blob, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pages []pageDeps
+	if err := json.Unmarshal(blob, &pages); err != nil {
+		t.Fatal(err)
+	}
+	if len(pages) != 1 || len(pages[0].Targets) != 0 || !slices.Equal(pages[0].Unresolved, []string{"about.crv"}) {
+		t.Errorf("manifest = %s", blob)
 	}
 }
