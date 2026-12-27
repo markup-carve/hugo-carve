@@ -58,7 +58,8 @@ A shortcode written in code, such as `{{% note %}}` in a code block, is shown an
 not run: its first brace is written as `&#123;`. Hugo's own escape
 `{{%/* note */%}}` still works. On a page rendered with `--raw-html`, or one
 that uses a symbol whose value calls a shortcode, nothing is escaped, so use Hugo's
-escape there.
+escape there. `--profile minimal` turns a code block into a paragraph and lets neither
+raw HTML nor symbols through, so there no `{{%` runs, in code or in text.
 
 The converter is **idempotent**: it always reconverts from the `.crv` source,
 so re-running it produces identical output.
@@ -83,6 +84,10 @@ A run that fails removes nothing. Several content directories can share one `--o
 directory: each run removes only the pages of its own, and a page that two of them
 write belongs to the last one. Content directories are told apart by their path
 relative to the output directory, so after you move one of them alone, its old pages stay.
+
+Runs that finish at the same moment update the list one after the other. On Windows, and
+on a file system without locks, one of them can lose its entries. A run waits at most ten
+seconds for the others, then updates the list anyway and says so on stderr.
 
 Conversion still replaces an HTML file that has the same name as a Carve source, so
 do not keep your own `about.html` next to `about.crv`. Once `.hugo-carve.json` exists,
