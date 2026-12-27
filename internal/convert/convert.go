@@ -224,7 +224,7 @@ func convertWithEngineOptions(source string, opts Options, carveOpts carve.Optio
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString(escapeShortcodes(html, opts))
+	b.WriteString(escapeShortcodes(html, body, opts))
 	b.WriteString("\n")
 
 	return Result{
@@ -255,14 +255,16 @@ var codeElement = regexp.MustCompile(`(?s)<pre[ >].*?</pre>|<code[ >].*?</code>`
 //
 // Raw HTML and symbol values may call a shortcode on purpose, and the output
 // does not tell their code from rendered code, so with either nothing changes.
-func escapeShortcodes(html string, opts Options) string {
+func escapeShortcodes(html, body string, opts Options) string {
 	// The other profiles do not let raw HTML through.
 	raw := opts.RawHTML && (opts.Profile == "" || opts.Profile == "full")
 	if raw || !strings.Contains(html, "{{%") {
 		return html
 	}
-	for _, value := range opts.Symbols {
-		if strings.Contains(value, "{{%") && strings.Contains(html, value) {
+	for name, value := range opts.Symbols {
+		// An included file can use the symbol too, and its source is not at hand here.
+		used := opts.Includes || strings.Contains(body, ":"+name+":")
+		if used && strings.Contains(value, "{{%") && strings.Contains(html, value) {
 			return html
 		}
 	}
@@ -282,11 +284,10 @@ func escapeCode(code string) string {
 		}
 		b.WriteString(code[:start])
 		code = code[start:]
-		if closed && strings.HasPrefix(code, "{{%/*") {
-			const closer = "*/%}}"
-			if end := strings.Index(code, closer); end >= 0 {
-				b.WriteString(code[:end+len(closer)])
-				code = code[end+len(closer):]
+		if rest, ok := strings.CutPrefix(code, "{{%/*"); closed && ok {
+			if inner, after, found := strings.Cut(rest, "*/%}}"); found {
+				b.WriteString("{{%/*" + inner + "*/%}}")
+				code = after
 				continue
 			}
 			closed = false

@@ -18,6 +18,8 @@ func TestConvert_ShortcodesInCodeAreEscaped(t *testing.T) {
 		"open escape":     {"`{{%/* w`\n", "<code>&#123;{%/* w</code>", Options{}},
 		"raw mode":        {"```=html\n<code>{{% p %}}</code>\n```\n", "<code>{{% p %}}</code>", Options{RawHTML: true}},
 		"raw but article": {"`{{% w %}}`\n", "<code>&#123;{% w %}}</code>", Options{RawHTML: true, Profile: "article"}},
+		"shown, not used": {"`{{% n %}}`\n", "<code>&#123;{% n %}}</code>", Options{Symbols: map[string]string{"n": "{{% n %}}"}}},
+		"overlapping":     {"`{{%/*/%}}`\n", "<code>&#123;{%/*/%}}</code>", Options{}},
 		"unused symbol":   {"`{{% w %}}`\n", "<code>&#123;{% w %}}</code>", Options{Symbols: map[string]string{"n": "{{% n %}}"}}},
 		"two escapes":     {"`{{%/* a */%}} {{% b %}} {{%/* c`\n", "<code>{{%/* a */%}} &#123;{% b %}} &#123;{%/* c</code>", Options{}},
 		"symbol value":    {":w:\n", "<pre>{{% w %}}</pre>", Options{Symbols: map[string]string{"w": "<pre>{{% w %}}</pre>"}}},
