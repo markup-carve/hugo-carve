@@ -269,13 +269,13 @@ func unclosedFrontMatter(diagnostics []carve.Diagnostic, source string, shift in
 	return nil
 }
 
-// bodyForEngine keeps a leading bare `---` line of the body as text. Only line
-// one of a document opens a bare front matter block, and the split moved it there.
-// The em dash is what the line renders as, and its three bytes keep offsets and
-// the size a profile caps.
+// bodyForEngine keeps a leading `---` or `---yaml` line of the body as text. It
+// follows the front matter without a blank line, so it opens no block (C2-B-232),
+// but the split moved it to line one. The em dash is what the dashes render as,
+// and its three bytes keep offsets and the size a profile caps.
 func bodyForEngine(frontMatter, body string) string {
 	first, _, _ := strings.Cut(body, "\n")
-	if frontMatter != "" && isCarveCloser(first) {
+	if frontMatter != "" && (isCarveCloser(first) || isCarveOpener(first)) {
 		return "\u2014" + body[len("---"):]
 	}
 

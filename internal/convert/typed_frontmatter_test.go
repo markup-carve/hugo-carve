@@ -131,6 +131,18 @@ func TestConvert_OtherAttributedBlocksStayInTheBody(t *testing.T) {
 	}
 }
 
+func TestConvert_TypedDashLineAfterFrontMatterIsText(t *testing.T) {
+	for body, want := range map[string]string{
+		"---yaml\nKept.\n":              "<p>\u2014yaml\nKept.</p>",
+		"---yaml\na: 1\n---\n\nKept.\n": "<p>\u2014yaml\na: 1\n\u2014</p>\n<p>Kept.</p>",
+	} {
+		res, err := Convert("---yaml\ntitle: T\n---\n" + body)
+		if err != nil || strings.TrimSpace(res.BodyHTML) != want {
+			t.Errorf("body %q = %q, %v, want %q", body, res.BodyHTML, err, want)
+		}
+	}
+}
+
 func TestConvert_DashLineAfterFrontMatterFitsTheProfileCap(t *testing.T) {
 	body := "---\n" + strings.Repeat("a", 9_996)
 	if _, err := ConvertWithOptions("---\ntitle: T\n---\n"+body, Options{Profile: "minimal"}); err != nil {
