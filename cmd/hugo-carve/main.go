@@ -11,11 +11,13 @@
 //	hugo                           # builds the site as usual
 //
 // The tool is idempotent: re-running it reconverts from the Carve sources and
-// rewrites the HTML outputs; HTML files without a Carve source are left alone.
+// rewrites the HTML outputs, and it removes the page of a source that is gone.
+// It lists its pages in .hugo-carve.json; other HTML files are never removed.
 package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -51,7 +53,7 @@ func run(args []string, stdout, stderr *os.File) error {
 	fs.SetOutput(stderr)
 	contentDir := fs.String("content", "content", "content directory to scan for Carve files")
 	outDir := fs.String("out", "", "output directory (default: in place, next to the source)")
-	clean := fs.Bool("clean", false, "remove generated .html outputs instead of building them")
+	clean := fs.Bool("clean", false, "remove the pages earlier runs wrote instead of building them; a page that changed since stays")
 	quiet := fs.Bool("quiet", false, "suppress per-file log output")
 	extensions := fs.Bool("extensions", false, "enable the bundled extensions (diagram presets, details, spoiler, code-callouts, math, heading permalinks and numbers, the table of contents, autolink and the other 0.2 standard extensions)")
 	static := fs.Bool("static", false, "self-contained static HTML: render in the engine's static mode, which flattens interactive constructs")
@@ -144,13 +146,21 @@ func run(args []string, stdout, stderr *os.File) error {
 		log:          stdout,
 		warn:         stderr,
 	}
+	err = c.convertAll(*lintStrict)
+	if c.outputs != nil && !c.clean {
+		err = errors.Join(err, c.finishOutputs(err != nil))
+	}
+	return err
+}
+
+func (c *converter) convertAll(lintStrict bool) error {
 	if err := c.walk(); err != nil {
 		return err
 	}
 	if err := c.writeDeps(); err != nil {
 		return err
 	}
-	if *lintStrict && c.findings > 0 {
+	if lintStrict && c.findings > 0 {
 		return fmt.Errorf("%d lint finding(s) with -lint-strict", c.findings)
 	}
 	return nil
@@ -177,6 +187,7 @@ type converter struct {
 	log          *os.File
 	warn         *os.File
 	deps         []pageDeps
+	outputs      *outputs
 }
 
 // pageDeps is one page's entry in the -deps manifest.
@@ -305,61 +316,50 @@ func (c *converter) walk() error {
 		return fmt.Errorf("content path %q is not a directory", c.contentDir)
 	}
 
-	count := 0
-	err = filepath.WalkDir(c.contentDir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() || !isCarve(d.Name()) {
-			return nil
-		}
-		if err := c.convertFile(path); err != nil {
-			return err
-		}
-		count++
-		return nil
-	})
+	sources, err := c.sources()
 	if err != nil {
 		return err
 	}
-	if !c.quiet {
-		action := "converted"
-		if c.clean {
-			action = "cleaned"
-		}
-		fmt.Fprintf(c.log, "hugo-carve: %s %d Carve file(s)\n", action, count)
+
+	c.outputs, err = openOutputs(c.contentDir, c.outDir, len(sources) > 0 && !c.clean)
+	if err != nil {
+		return err
 	}
+	if c.clean {
+		return c.cleanOutputs(sources)
+	}
+	for _, src := range sources {
+		if err := c.convertFile(src); err != nil {
+			return err
+		}
+	}
+	c.logf("hugo-carve: converted %d Carve file(s)\n", len(sources))
 	return nil
 }
 
-// outputPath maps a Carve source path to its HTML output path, honoring --out.
-func (c *converter) outputPath(src string) (string, error) {
-	htmlPath := strings.TrimSuffix(src, filepath.Ext(src)) + ".html"
-	if c.outDir == "" {
-		return htmlPath, nil
-	}
-	rel, err := filepath.Rel(c.contentDir, htmlPath)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(c.outDir, rel), nil
+// sources lists the Carve files below the content directory.
+func (c *converter) sources() ([]string, error) {
+	var sources []string
+	// The separator makes the walk enter a content directory that is a link.
+	err := filepath.WalkDir(c.contentDir+string(filepath.Separator), func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && isCarve(d.Name()) {
+			sources = append(sources, path)
+		}
+		return nil
+	})
+
+	return sources, err
 }
 
 func (c *converter) convertFile(src string) error {
-	out, err := c.outputPath(src)
+	page, err := c.pageOf(src)
 	if err != nil {
 		return err
 	}
-
-	if c.clean {
-		if err := os.Remove(out); err != nil && !os.IsNotExist(err) {
-			return fmt.Errorf("remove %q: %w", out, err)
-		}
-		if !c.quiet {
-			fmt.Fprintf(c.log, "  - removed %s\n", out)
-		}
-		return nil
-	}
+	out := c.shownPath(page)
 
 	srcBytes, err := os.ReadFile(src)
 	if err != nil {
@@ -410,12 +410,14 @@ func (c *converter) convertFile(src string) error {
 			return fmt.Errorf("create %q: %w", dir, err)
 		}
 	}
+	if c.outputs.overwritesForeign(page, res.Output) {
+		fmt.Fprintf(c.warn, "hugo-carve: overwriting %s: its content is not what hugo-carve wrote there\n", out)
+	}
 	if err := os.WriteFile(out, []byte(res.Output), 0o644); err != nil {
 		return fmt.Errorf("write %q: %w", out, err)
 	}
-	if !c.quiet {
-		fmt.Fprintf(c.log, "  - %s -> %s\n", src, out)
-	}
+	c.outputs.add(page, res.Output)
+	c.logf("  - %s -> %s\n", src, out)
 	return nil
 }
 

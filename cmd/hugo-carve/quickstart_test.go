@@ -67,7 +67,7 @@ func TestReadmeQuickStartBuildsASite(t *testing.T) {
 			t.Errorf("page lacks %q:\n%s", want, page)
 		}
 	}
-	for _, source := range []string{"demo.crv", "upper/index.CRV"} {
+	for _, source := range []string{"demo.crv", "upper/index.CRV", manifestFile} {
 		if _, err := os.Stat(filepath.Join(site, "public", source)); err == nil {
 			t.Errorf("the raw source %s was published", source)
 		}

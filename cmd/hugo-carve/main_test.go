@@ -639,7 +639,7 @@ func TestRun_NoDepsManifestWithoutTheFlag(t *testing.T) {
 		t.Fatalf("read dir: %v", err)
 	}
 	for _, entry := range entries {
-		if strings.HasSuffix(entry.Name(), ".json") {
+		if strings.HasSuffix(entry.Name(), ".json") && entry.Name() != manifestFile {
 			t.Errorf("unexpected manifest %q", entry.Name())
 		}
 	}

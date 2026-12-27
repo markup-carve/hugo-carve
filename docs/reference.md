@@ -61,8 +61,32 @@ that uses a symbol whose value calls a shortcode, nothing is escaped, so use Hug
 escape there.
 
 The converter is **idempotent**: it always reconverts from the `.crv` source,
-so re-running it produces identical output. HTML files without a matching Carve
-source are left untouched.
+so re-running it produces identical output.
+
+### Deleted and renamed sources
+
+A run removes the page of a source that was deleted or renamed since the last run,
+so Hugo no longer publishes it. For this the converter lists its pages, with a hash
+of each, in `.hugo-carve.json` in the output directory (the content directory unless
+`--out` is set). Hugo ignores the file. Keep it together with the generated pages:
+commit both or neither.
+
+Neither a run nor `--clean` removes these files:
+
+- a page that is not listed for this content directory, such as your own HTML file
+- a page that changed since the converter wrote it
+- a symbolic link, and a page behind a linked directory
+- any page when `.hugo-carve.json` is missing or damaged. The next successful run
+  writes it again, but pages whose source was already gone have to be deleted by hand.
+
+A run that fails removes nothing. Several content directories can share one `--out`
+directory: each run removes only the pages of its own, and a page that two of them
+write belongs to the last one. Content directories are told apart by their path
+relative to the output directory, so after you move one of them alone, its old pages stay.
+
+Conversion still replaces an HTML file that has the same name as a Carve source, so
+do not keep your own `about.html` next to `about.crv`. Once `.hugo-carve.json` exists,
+a run names each file on stderr whose content it did not write and now replaces.
 
 ## Install
 
@@ -102,7 +126,7 @@ Converts *.crv files into Hugo HTML content pages.
   -caption-hints
         implies -lint; the caption-looking-paragraph rule it enabled in 0.1 is on by default since Carve 0.2
   -clean
-        remove generated .html outputs instead of building them
+        remove the pages earlier runs wrote instead of building them; a page that changed since stays
   -content string
         content directory to scan for Carve files (default "content")
   -deps file
@@ -141,7 +165,8 @@ Converts *.crv files into Hugo HTML content pages.
 - `--out DIR` writes the generated `.html` into a separate build directory,
   mirroring the source layout, instead of next to the `.crv` source. Useful if
   you prefer to keep generated files out of your authored tree.
-- `--clean` removes the generated `.html` files (the inverse operation).
+- `--clean` removes the pages earlier runs wrote (the inverse operation). See
+  [Deleted and renamed sources](#deleted-and-renamed-sources) for the pages it keeps.
 - `--extensions` enables the engine's bundled extensions: diagram fences render
   as hydration elements (`<pre class="plantuml">`, ...) for a client-side or
   build-step renderer, and details, spoiler, code groups and callouts, list
