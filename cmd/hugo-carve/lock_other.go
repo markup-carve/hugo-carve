@@ -4,4 +4,4 @@ package main
 
 const locksDirectories = false
 
-func lockDirectory(string) (unlock func()) { return func() {} }
+func lockDirectory(string) (unlock func(), busy bool) { return func() {}, false }

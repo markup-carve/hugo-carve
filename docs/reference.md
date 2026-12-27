@@ -87,7 +87,7 @@ relative to the output directory, so after you move one of them alone, its old p
 
 Runs that finish at the same moment update the list one after the other. On Windows, and
 on a file system without locks, one of them can lose its entries. A run waits at most ten
-seconds for the others.
+seconds for the others, then updates the list anyway and says so on stderr.
 
 Conversion still replaces an HTML file that has the same name as a Carve source, so
 do not keep your own `about.html` next to `about.crv`. Once `.hugo-carve.json` exists,

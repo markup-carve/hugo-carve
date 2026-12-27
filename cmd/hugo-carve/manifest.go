@@ -363,7 +363,7 @@ func (o *outputs) save() error {
 
 // clean removes every listed page of the content directory.
 func (c *converter) cleanOutputs(sources []string) error {
-	defer lockDirectory(c.outputs.root)()
+	defer c.lockOutputs()()
 	c.outputs.reload()
 	removed, kept, err := c.outputs.removeLeftovers(false)
 	for _, page := range removed {
@@ -395,10 +395,19 @@ func (c *converter) cleanOutputs(sources []string) error {
 	return nil
 }
 
+func (c *converter) lockOutputs() (unlock func()) {
+	unlock, busy := lockDirectory(c.outputs.root)
+	if busy {
+		fmt.Fprintf(c.warn, "hugo-carve: another run holds %s, so %s is updated without waiting longer and can lose entries\n", c.outputs.root, manifestFile)
+	}
+
+	return unlock
+}
+
 // finishOutputs updates the manifest after a conversion. A run that failed
 // removes nothing, but still lists what it wrote.
 func (c *converter) finishOutputs(failed bool) error {
-	defer lockDirectory(c.outputs.root)()
+	defer c.lockOutputs()()
 	c.outputs.reload()
 	var err error
 	if !failed {
