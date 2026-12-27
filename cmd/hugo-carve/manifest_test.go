@@ -105,6 +105,7 @@ func TestLeftovers_UnusableManifestRemovesNothing(t *testing.T) {
 		"", "{", "null", `{"version":0,"inputs":{".":{"gone.html":"` + hash + `"}}}`,
 		`{"version":1,"inputs":{".":{"../out.html":"` + hash + `"}}}`,
 		`{"version":1,"inputs":{".":{"gone.html":"x"}}}`,
+		`{"version":1,"inputs":{".":{},"../other":null}}`,
 	} {
 		tr := newTree(t, "content/keep.crv", "content/gone.crv")
 		tr.run("content", "")
@@ -196,4 +197,89 @@ func TestClean_KeepsWhatItDidNotWrite(t *testing.T) {
 	tr.want(true, "content/about.html")
 	tr.run("content", "missing", "--clean")
 	tr.want(false, "missing")
+}
+
+func TestLeftovers_LinkedContentDirectory(t *testing.T) {
+	tr := newTree(t, "content/a.crv", "content/sub/b.crv")
+	tr.run("content", "")
+	if err := os.Symlink(tr.path("content"), tr.path("link")); err != nil {
+		t.Skip(err)
+	}
+	tr.remove("content/a.crv")
+	tr.run("link", "")
+	tr.want(true, "content/sub/b.html")
+	tr.want(false, "content/a.html")
+}
+
+func TestLeftovers_FailedChecksRemoveNothing(t *testing.T) {
+	for _, flags := range [][]string{{"--deps", "missing/deps.json"}, {"--lint-strict"}} {
+		tr := newTree(t, "content/gone.crv")
+		tr.write("content/lint.crv", "{#oops}\n")
+		tr.run("content", "")
+		tr.remove("content/gone.crv")
+		if _, err := runCapture(t, append(flags, "--quiet", "--content", tr.path("content"))...); err == nil {
+			t.Fatalf("%v did not fail", flags)
+		}
+		tr.want(true, "content/gone.html")
+	}
+}
+
+func TestLeftovers_DirectoryBecameAFile(t *testing.T) {
+	tr := newTree(t, "content/sub/a.crv", "content/b.crv")
+	tr.run("content", "")
+	tr.rename("content/sub", "moved")
+	tr.write("content/sub", "a file")
+	tr.run("content", "")
+	tr.want(true, "content/sub", "content/b.html")
+}
+
+func TestLeftovers_ManifestChangedDuringTheRun(t *testing.T) {
+	tr := newTree(t, "a/one.crv", "b/two.crv")
+	open := func(content string) *outputs {
+		o, err := openOutputs(tr.path(content), tr.path("out"), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return o
+	}
+	a, b := open("a"), open("b")
+	for page, o := range map[string]*outputs{"one.html": a, "two.html": b} {
+		o.add(page, page)
+		o.reload()
+		if err := o.save(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if stored, _ := readManifest(a.root); len(stored.Inputs) != 2 {
+		t.Errorf("listed inputs = %v", stored.Inputs)
+	}
+}
+
+func TestConvert_NamesAForeignFileItOverwrites(t *testing.T) {
+	const notice = "overwriting "
+	tr := newTree(t, "content/about.crv", "content/other.crv")
+	tr.write("content/about.html", "mine")
+	if logged := tr.run("content", ""); strings.Contains(logged, notice) {
+		t.Errorf("a run without a list reported %q", logged)
+	}
+	tr.write("content/about.crv", "# Changed\n")
+	tr.write("content/new.crv", "# New\n")
+	tr.write("content/new.html", "mine")
+	tr.write("content/other.html", "edited")
+	logged := tr.run("content", "")
+	if strings.Count(logged, notice) != 2 || !strings.Contains(logged, "new.html") || !strings.Contains(logged, "other.html") {
+		t.Errorf("expected new.html and other.html, got %q", logged)
+	}
+	if logged := tr.run("content", ""); logged != "" {
+		t.Errorf("an unchanged run reported %q", logged)
+	}
+}
+
+func TestConvert_PageOfAnotherContentDirectoryIsNotForeign(t *testing.T) {
+	tr := newTree(t, "a/both.crv")
+	tr.write("b/both.crv", "# Other\n")
+	tr.run("a", "out")
+	if logged := tr.run("b", "out"); logged != "" {
+		t.Errorf("reported %q", logged)
+	}
 }

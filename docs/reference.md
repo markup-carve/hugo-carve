@@ -85,7 +85,8 @@ write belongs to the last one. Content directories are told apart by their path
 relative to the output directory, so after you move one of them alone, its old pages stay.
 
 Conversion still replaces an HTML file that has the same name as a Carve source, so
-do not keep your own `about.html` next to `about.crv`.
+do not keep your own `about.html` next to `about.crv`. Once `.hugo-carve.json` exists,
+a run names each file on stderr whose content it did not write and now replaces.
 
 ## Install
 

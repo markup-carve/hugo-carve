@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 )
 
 // manifestFile lists the pages the runs of each content directory wrote, with a
@@ -36,6 +37,7 @@ type outputs struct {
 	root    string // the output directory, with links resolved
 	key     string // the content directory, relative to root
 	stored  manifest
+	valid   bool // whether the run found a usable manifest
 	written map[string]string
 }
 
@@ -80,35 +82,39 @@ func openOutputs(contentDir, outDir string, create bool) (*outputs, error) {
 		key = input
 	}
 
-	return &outputs{root: root, key: filepath.ToSlash(key), stored: readManifest(root), written: map[string]string{}}, nil
+	stored, valid := readManifest(root)
+
+	return &outputs{root: root, key: filepath.ToSlash(key), stored: stored, valid: valid, written: map[string]string{}}, nil
 }
 
 // readManifest lists nothing, so that nothing is removed, when the file is
 // missing, damaged in any place or of another version.
-func readManifest(root string) manifest {
+func readManifest(root string) (m manifest, valid bool) {
 	empty := manifest{Version: manifestVersion, Inputs: map[string]map[string]string{}}
 	path := filepath.Join(root, manifestFile)
 	if !isPlainFile(path) {
-		return empty
+		return empty, false
 	}
 	blob, err := os.ReadFile(path)
 	if err != nil {
-		return empty
+		return empty, false
 	}
-	var m manifest
 	if json.Unmarshal(blob, &m) != nil || m.Version != manifestVersion || m.Inputs == nil {
-		return empty
+		return empty, false
 	}
 	for _, pages := range m.Inputs {
+		if pages == nil {
+			return empty, false
+		}
 		for page, hash := range pages {
 			local := filepath.FromSlash(page)
 			if !filepath.IsLocal(local) || filepath.Clean(local) != local || filepath.Ext(page) != ".html" || !contentHash.MatchString(hash) {
-				return empty
+				return empty, false
 			}
 		}
 	}
 
-	return m
+	return m, true
 }
 
 // isPlainFile reports whether path is a file, not a link to one.
@@ -121,14 +127,43 @@ func (o *outputs) path(page string) string {
 	return filepath.Join(o.root, filepath.FromSlash(page))
 }
 
-// add lists a page this run wrote. A page that several content directories write
-// belongs to the last one.
+// add lists a page this run wrote.
 func (o *outputs) add(page, content string) {
-	page = filepath.ToSlash(page)
 	o.written[page] = hashOf([]byte(content))
+}
+
+// overwritesForeign reports whether the page exists with content that no run
+// wrote. Without a manifest an older generated page looks the same, so it is false.
+func (o *outputs) overwritesForeign(page, content string) bool {
+	if !o.valid {
+		return false
+	}
+	current, err := os.ReadFile(o.path(page))
+	if err != nil {
+		return false
+	}
+	hash := hashOf(current)
+	if hash == hashOf([]byte(content)) || hash == o.written[page] {
+		return false
+	}
+	for _, pages := range o.stored.Inputs {
+		if pages[page] == hash {
+			return false
+		}
+	}
+
+	return true
+}
+
+// reload reads the manifest again, because a run of another content directory may
+// have changed it since. A page that several of them write belongs to the last one.
+func (o *outputs) reload() {
+	o.stored, _ = readManifest(o.root)
 	for key, pages := range o.stored.Inputs {
 		if key != o.key {
-			delete(pages, page)
+			for page := range o.written {
+				delete(pages, page)
+			}
 		}
 	}
 }
@@ -155,7 +190,7 @@ func (o *outputs) removeLeftovers() (removed, kept []string, err error) {
 	for _, page := range leftovers {
 		path := o.path(page)
 		info, statErr := os.Lstat(path)
-		if errors.Is(statErr, fs.ErrNotExist) {
+		if errors.Is(statErr, fs.ErrNotExist) || errors.Is(statErr, syscall.ENOTDIR) {
 			delete(pages, page)
 			continue
 		}
@@ -287,6 +322,7 @@ func (c *converter) cleanOutputs(sources []string) error {
 // finishOutputs updates the manifest after a conversion. A run that failed
 // removes nothing, but still lists what it wrote.
 func (c *converter) finishOutputs(failed bool) error {
+	c.outputs.reload()
 	var err error
 	if !failed {
 		var removed, kept []string

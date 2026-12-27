@@ -146,13 +146,21 @@ func run(args []string, stdout, stderr *os.File) error {
 		log:          stdout,
 		warn:         stderr,
 	}
+	err = c.convertAll(*lintStrict)
+	if c.outputs != nil && !c.clean {
+		err = errors.Join(err, c.finishOutputs(err != nil))
+	}
+	return err
+}
+
+func (c *converter) convertAll(lintStrict bool) error {
 	if err := c.walk(); err != nil {
 		return err
 	}
 	if err := c.writeDeps(); err != nil {
 		return err
 	}
-	if *lintStrict && c.findings > 0 {
+	if lintStrict && c.findings > 0 {
 		return fmt.Errorf("%d lint finding(s) with -lint-strict", c.findings)
 	}
 	return nil
@@ -309,7 +317,8 @@ func (c *converter) walk() error {
 	}
 
 	var sources []string
-	err = filepath.WalkDir(c.contentDir, func(path string, d fs.DirEntry, err error) error {
+	// The separator makes the walk enter a content directory that is a link.
+	err = filepath.WalkDir(c.contentDir+string(filepath.Separator), func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -330,12 +339,9 @@ func (c *converter) walk() error {
 		return c.cleanOutputs(sources)
 	}
 	for _, src := range sources {
-		if err = c.convertFile(src); err != nil {
-			break
+		if err := c.convertFile(src); err != nil {
+			return err
 		}
-	}
-	if err := errors.Join(err, c.finishOutputs(err != nil)); err != nil {
-		return err
 	}
 	c.logf("hugo-carve: converted %d Carve file(s)\n", len(sources))
 	return nil
@@ -396,6 +402,9 @@ func (c *converter) convertFile(src string) error {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return fmt.Errorf("create %q: %w", dir, err)
 		}
+	}
+	if c.outputs.overwritesForeign(page, res.Output) {
+		fmt.Fprintf(c.warn, "hugo-carve: overwriting %s: hugo-carve did not write its current content\n", out)
 	}
 	if err := os.WriteFile(out, []byte(res.Output), 0o644); err != nil {
 		return fmt.Errorf("write %q: %w", out, err)
