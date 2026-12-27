@@ -55,8 +55,8 @@ foo.crv  ──hugo-carve──▶  foo.html  ──hugo──▶  public/foo/in
 
 A shortcode written in code, such as `{{% note %}}` in a code block, is shown and
 not run: its first brace is written as `&#123;`. Hugo's own escape
-`{{%/* note */%}}` still works, and so do shortcodes in raw HTML with `--raw-html`.
-With `--raw-html` and `--includes` together, nothing is escaped.
+`{{%/* note */%}}` still works. With `--raw-html`, or with a symbol whose value
+calls a shortcode, nothing is escaped, so use Hugo's escape there.
 
 The converter is **idempotent**: it always reconverts from the `.crv` source,
 so re-running it produces identical output. HTML files without a matching Carve

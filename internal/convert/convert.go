@@ -224,7 +224,7 @@ func convertWithEngineOptions(source string, opts Options, carveOpts carve.Optio
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString(escapeShortcodes(html, body, opts))
+	b.WriteString(escapeShortcodes(html, opts))
 	b.WriteString("\n")
 
 	return Result{
@@ -249,32 +249,30 @@ func bodyForEngine(frontMatter, body string) string {
 }
 
 var (
-	codeElement     = regexp.MustCompile(`(?s)<pre[ >].*?</pre>|<code[ >].*?</code>`)
-	shortcodeOpener = regexp.MustCompile(`\{\{%(?:/\*)?`)
+	codeElement   = regexp.MustCompile(`(?s)<pre[ >].*?</pre>|<code[ >].*?</code>`)
+	codeShortcode = regexp.MustCompile(`(?s)\{\{%/\*.*?\*/%\}\}|\{\{%`)
 )
 
 // escapeShortcodes keeps Hugo from running a `{{%` that a page shows as code.
-// The engine already writes `{{<` as `{{&lt;`. Hugo's own escape, `{{%/*`, is
-// left for Hugo to undo, and code authored as raw HTML is the author's.
-func escapeShortcodes(html, body string, opts Options) string {
-	// Raw code from an included file cannot be told apart from rendered code.
-	if !strings.Contains(html, "{{%") || (opts.RawHTML && opts.Includes) {
+// The engine already writes `{{<` as `{{&lt;`. Hugo's own escape,
+// `{{%/* x */%}}`, is left for Hugo to undo.
+//
+// Raw HTML and symbol values may call a shortcode on purpose, and the output
+// does not tell their code from rendered code, so with either nothing changes.
+func escapeShortcodes(html string, opts Options) string {
+	if opts.RawHTML || !strings.Contains(html, "{{%") {
 		return html
 	}
-	authored := map[string]bool{}
-	if opts.RawHTML {
-		for _, code := range codeElement.FindAllString(body, -1) {
-			authored[code] = true
+	for _, value := range opts.Symbols {
+		if strings.Contains(value, "{{%") {
+			return html
 		}
 	}
 
 	return codeElement.ReplaceAllStringFunc(html, func(code string) string {
-		if authored[code] {
-			return code
-		}
-		return shortcodeOpener.ReplaceAllStringFunc(code, func(opener string) string {
-			if strings.HasSuffix(opener, "*") {
-				return opener
+		return codeShortcode.ReplaceAllStringFunc(code, func(match string) string {
+			if match != "{{%" {
+				return match
 			}
 			return "&#123;{%"
 		})
@@ -317,7 +315,7 @@ func splitFrontMatter(source string) (frontMatter, body string) {
 // document front matter too. Hugo has no form for the attributes, so they are
 // dropped. A block Hugo could not read stays in the body, where it renders nothing.
 func splitAttributed(s string) (block, rest string, ok bool) {
-	if !strings.HasPrefix(s, "{") {
+	if !strings.HasPrefix(strings.TrimLeft(s, " \t"), "{") {
 		return "", "", false
 	}
 	start := 0

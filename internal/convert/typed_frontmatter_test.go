@@ -95,7 +95,7 @@ func TestConvert_DashLineAfterFrontMatterKeepsTheBody(t *testing.T) {
 // Attributes may precede a typed block that opens the document (C2-B-161, C2-B-233).
 func TestConvert_AttributedFrontMatterReachesHugo(t *testing.T) {
 	const want = "---\ntitle: T\ndraft: true\n---\n"
-	for _, lead := range []string{"{#meta}\n", "{#meta}\n{.a}\n", "\uFEFF{#meta}\n"} {
+	for _, lead := range []string{"{#meta}\n", "{#meta}\n{.a}\n", "  {#meta} \n", "\t{#meta}\n", "\uFEFF{#meta}\n"} {
 		source := lead + "---yaml\ntitle: T\ndraft: true\n---\n\n# Body\n"
 		res, err := Convert(source)
 		if err != nil {
