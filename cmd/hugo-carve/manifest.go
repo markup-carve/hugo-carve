@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+	"unicode"
 )
 
 // manifestFile lists the pages the runs of each content directory wrote, with a
@@ -35,9 +36,11 @@ type manifest struct {
 // same content directory left behind.
 type outputs struct {
 	root    string // the output directory, with links resolved
+	input   string // the content directory, with links resolved
 	key     string // the content directory, relative to root
 	stored  manifest
-	valid   bool // whether the run found a usable manifest
+	valid   bool                // whether the run found a usable manifest
+	byHash  map[string][]string // the pages listed when the run began
 	written map[string]string
 }
 
@@ -84,7 +87,17 @@ func openOutputs(contentDir, outDir string, create bool) (*outputs, error) {
 
 	stored, valid := readManifest(root)
 
-	return &outputs{root: root, key: filepath.ToSlash(key), stored: stored, valid: valid, written: map[string]string{}}, nil
+	byHash := map[string][]string{}
+	for _, pages := range stored.Inputs {
+		for page, hash := range pages {
+			byHash[hash] = append(byHash[hash], page)
+		}
+	}
+
+	return &outputs{
+		root: root, input: input, key: filepath.ToSlash(key),
+		stored: stored, valid: valid, byHash: byHash, written: map[string]string{},
+	}, nil
 }
 
 // readManifest lists nothing, so that nothing is removed, when the file is
@@ -152,31 +165,22 @@ func (o *outputs) overwritesForeign(page, content string) bool {
 	return hash != hashOf([]byte(content)) && hash != o.written[page] && !o.isListed(path, page, hash)
 }
 
-// isListed reports whether a run wrote this content to the page, or to a page
-// that has since been renamed to it.
+// isListed reports whether a run wrote this content to the page. On a file system
+// that ignores case, the page can be listed under its old name.
 func (o *outputs) isListed(path, page, hash string) bool {
-	for _, pages := range o.stored.Inputs {
-		if pages[page] == hash {
-			return true
-		}
-	}
 	info, err := os.Stat(path)
 	if err != nil {
 		return false
 	}
-	for _, pages := range o.stored.Inputs {
-		for other, otherHash := range pages {
-			if otherHash != hash {
-				continue
-			}
-			otherInfo, err := os.Stat(o.path(other))
-			if errors.Is(err, fs.ErrNotExist) || (err == nil && os.SameFile(info, otherInfo)) {
-				return true
-			}
-		}
-	}
 
-	return false
+	return slices.ContainsFunc(o.byHash[hash], func(listed string) bool {
+		if listed == page {
+			return true
+		}
+		other, err := os.Stat(o.path(listed))
+
+		return err == nil && os.SameFile(info, other)
+	})
 }
 
 // reload reads the manifest again, because a run of another content directory may
@@ -205,15 +209,56 @@ func (o *outputs) listed() []string {
 	return pages
 }
 
-// removeLeftovers removes the given listed pages. A page that changed since, or
-// that a link leads to, stays and is no longer listed.
-func (o *outputs) removeLeftovers(leftovers []string) (removed, kept []string, err error) {
+// hasSource reports whether the page has a source now. It looks again, because an
+// overlapping run can have converted a source this run did not see, and it follows
+// links, which the walk does not. It is also true when the look fails.
+func (o *outputs) hasSource(page string) bool {
+	if _, err := os.Stat(o.input); err != nil {
+		return true
+	}
+	stem := strings.TrimSuffix(filepath.Join(o.input, filepath.FromSlash(page)), ".html")
+
+	return slices.ContainsFunc(carveExts, func(ext string) bool {
+		return slices.ContainsFunc(spellings(ext), func(ext string) bool {
+			_, err := os.Lstat(stem + ext)
+			return !isAbsent(err)
+		})
+	})
+}
+
+// spellings returns the lower-case ext in every mix of cases, all of which isCarve accepts.
+func spellings(ext string) []string {
+	all := []string{""}
+	for _, r := range ext {
+		next := make([]string, 0, 2*len(all))
+		for _, prefix := range all {
+			next = append(next, prefix+string(r))
+			if upper := unicode.ToUpper(r); upper != r {
+				next = append(next, prefix+string(upper))
+			}
+		}
+		all = next
+	}
+
+	return all
+}
+
+// isAbsent also covers a path below something that is now a file.
+func isAbsent(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)
+}
+
+// removeLeftovers removes the listed pages this run did not write, except the
+// ones that still have a source when keepSourced is set. A page that changed
+// since, or that a link leads to, stays and is no longer listed.
+func (o *outputs) removeLeftovers(keepSourced bool) (removed, kept []string, err error) {
+	leftovers := o.listed()
 	pages := o.stored.Inputs[o.key]
 	inUse := o.inUse(len(leftovers) > 0)
 	for _, page := range leftovers {
 		path := o.path(page)
 		info, statErr := os.Lstat(path)
-		if errors.Is(statErr, fs.ErrNotExist) || errors.Is(statErr, syscall.ENOTDIR) {
+		if isAbsent(statErr) {
 			delete(pages, page)
 			continue
 		}
@@ -232,6 +277,9 @@ func (o *outputs) removeLeftovers(leftovers []string) (removed, kept []string, e
 		if !own {
 			kept = append(kept, page)
 			delete(pages, page)
+			continue
+		}
+		if keepSourced && o.hasSource(page) {
 			continue
 		}
 		if err := os.Remove(path); err != nil {
@@ -312,7 +360,7 @@ func (o *outputs) save() error {
 
 // clean removes every listed page of the content directory.
 func (c *converter) cleanOutputs(sources []string) error {
-	removed, kept, err := c.outputs.removeLeftovers(c.outputs.listed())
+	removed, kept, err := c.outputs.removeLeftovers(false)
 	for _, page := range removed {
 		c.logf("  - removed %s\n", c.shownPath(page))
 	}
@@ -348,10 +396,8 @@ func (c *converter) finishOutputs(failed bool) error {
 	c.outputs.reload()
 	var err error
 	if !failed {
-		var leftovers, removed, kept []string
-		if leftovers, err = c.withoutSource(c.outputs.listed()); err == nil {
-			removed, kept, err = c.outputs.removeLeftovers(leftovers)
-		}
+		var removed, kept []string
+		removed, kept, err = c.outputs.removeLeftovers(true)
 		for _, page := range removed {
 			c.logf("  - removed %s: its source is gone\n", c.shownPath(page))
 		}
@@ -362,28 +408,6 @@ func (c *converter) finishOutputs(failed bool) error {
 	}
 
 	return nil
-}
-
-// withoutSource returns the pages that have no source now. An overlapping run can
-// have converted one that was added after this run looked for sources.
-func (c *converter) withoutSource(pages []string) ([]string, error) {
-	if len(pages) == 0 {
-		return nil, nil
-	}
-	sources, err := c.sources()
-	if err != nil {
-		return nil, err
-	}
-	current := map[string]bool{}
-	for _, src := range sources {
-		page, err := c.pageOf(src)
-		if err != nil {
-			return nil, err
-		}
-		current[page] = true
-	}
-
-	return slices.DeleteFunc(pages, func(page string) bool { return current[page] }), nil
 }
 
 func (c *converter) reportKept(pages []string) {

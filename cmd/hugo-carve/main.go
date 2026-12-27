@@ -411,7 +411,7 @@ func (c *converter) convertFile(src string) error {
 		}
 	}
 	if c.outputs.overwritesForeign(page, res.Output) {
-		fmt.Fprintf(c.warn, "hugo-carve: overwriting %s: hugo-carve did not write its current content\n", out)
+		fmt.Fprintf(c.warn, "hugo-carve: overwriting %s: its content is not what hugo-carve wrote there\n", out)
 	}
 	if err := os.WriteFile(out, []byte(res.Output), 0o644); err != nil {
 		return fmt.Errorf("write %q: %w", out, err)

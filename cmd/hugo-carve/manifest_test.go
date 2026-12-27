@@ -341,14 +341,88 @@ func TestConvert_NamesAnUnreadableFileItOverwrites(t *testing.T) {
 	}
 }
 
-// As on a file system that ignores case, the old page is found under the new name.
+// As on a file system that ignores case, both names lead to the same page.
 func TestConvert_RenamedPageIsNotForeign(t *testing.T) {
 	tr := newTree(t, "content/old.crv")
 	tr.run("content", "")
 	tr.remove("content/old.crv")
 	tr.write("content/new.crv", "# Changed\n")
-	tr.rename("content/old.html", "content/new.html")
+	if err := os.Link(tr.path("content/old.html"), tr.path("content/new.html")); err != nil {
+		t.Skip(err)
+	}
 	if logged := tr.run("content", ""); logged != "" {
 		t.Errorf("reported %q", logged)
+	}
+}
+
+func TestLeftovers_SourceBehindALinkKeepsItsPage(t *testing.T) {
+	tr := newTree(t, "content/sub/a.crv", "content/b.crv")
+	tr.run("content", "out")
+	tr.rename("content/sub", "elsewhere")
+	if err := os.Symlink(tr.path("elsewhere"), tr.path("content/sub")); err != nil {
+		t.Skip(err)
+	}
+	tr.run("content", "out")
+	tr.want(true, "out/sub/a.html")
+	tr.remove("elsewhere/a.crv")
+	tr.run("content", "out")
+	tr.want(false, "out/sub/a.html")
+}
+
+func TestLeftovers_ContentLinkRetargetedDuringTheRun(t *testing.T) {
+	tr := newTree(t, "first/a.crv", "second/b.crv")
+	link := func(to string) {
+		if err := os.Symlink(tr.path(to), tr.path("content")); err != nil {
+			t.Skip(err)
+		}
+	}
+	link("first")
+	tr.run("content", "")
+	o, err := openOutputs(tr.path("content"), "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.remove("content")
+	link("second")
+	if removed, _, err := o.removeLeftovers(true); err != nil || len(removed) != 0 {
+		t.Errorf("removed %v, %v", removed, err)
+	}
+	tr.want(true, "first/a.html")
+}
+
+func TestLeftovers_UnreadableSourceDirectoryKeepsPages(t *testing.T) {
+	tr := newTree(t, "content/sub/a.crv")
+	tr.run("content", "out")
+	o, err := openOutputs(tr.path("content"), tr.path("out"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.remove("content/sub/a.crv")
+	if err := os.Chmod(tr.path("content/sub"), 0); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(tr.path("content/sub"), 0o755)
+	if _, err := os.ReadDir(tr.path("content/sub")); err == nil {
+		t.Skip("the file system ignores the permission")
+	}
+	if removed, _, _ := o.removeLeftovers(true); len(removed) != 0 {
+		t.Errorf("removed %v", removed)
+	}
+}
+
+func TestHasSource(t *testing.T) {
+	tr := newTree(t, "content/a.CrV", "content/b.crv.txt")
+	o, err := openOutputs(tr.path("content"), tr.path("out"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for page, want := range map[string]bool{"a.html": true, "b.html": false, "none/c.html": false} {
+		if got := o.hasSource(page); got != want {
+			t.Errorf("hasSource(%q) = %v", page, got)
+		}
+	}
+	tr.rename("content", "away")
+	if !o.hasSource("b.html") {
+		t.Error("a missing content directory must keep every page")
 	}
 }
