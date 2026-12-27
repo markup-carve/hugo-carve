@@ -367,7 +367,7 @@ func splitFrontMatter(source string) (frontMatter, body string) {
 
 // splitAttributed handles a typed block that follows attribute lines, which is
 // document front matter too. Hugo has no form for the attributes, so they are
-// dropped. A block Hugo could not read stays in the body, where it renders nothing.
+// dropped. hugoFrontMatter rejects a block that Hugo cannot read.
 func splitAttributed(s string) (block, rest string, ok bool) {
 	if !strings.HasPrefix(strings.TrimLeft(s, " \t"), "{") {
 		return "", "", false
