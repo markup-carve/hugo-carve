@@ -248,35 +248,52 @@ func bodyForEngine(frontMatter, body string) string {
 	return body
 }
 
-var (
-	codeElement   = regexp.MustCompile(`(?s)<pre[ >].*?</pre>|<code[ >].*?</code>`)
-	codeShortcode = regexp.MustCompile(`(?s)\{\{%/\*.*?\*/%\}\}|\{\{%`)
-)
+var codeElement = regexp.MustCompile(`(?s)<pre[ >].*?</pre>|<code[ >].*?</code>`)
 
 // escapeShortcodes keeps Hugo from running a `{{%` that a page shows as code.
-// The engine already writes `{{<` as `{{&lt;`. Hugo's own escape,
-// `{{%/* x */%}}`, is left for Hugo to undo.
+// The engine already writes `{{<` as `{{&lt;`.
 //
 // Raw HTML and symbol values may call a shortcode on purpose, and the output
 // does not tell their code from rendered code, so with either nothing changes.
 func escapeShortcodes(html string, opts Options) string {
-	if opts.RawHTML || !strings.Contains(html, "{{%") {
+	// The other profiles do not let raw HTML through.
+	raw := opts.RawHTML && (opts.Profile == "" || opts.Profile == "full")
+	if raw || !strings.Contains(html, "{{%") {
 		return html
 	}
 	for _, value := range opts.Symbols {
-		if strings.Contains(value, "{{%") {
+		if strings.Contains(value, "{{%") && strings.Contains(html, value) {
 			return html
 		}
 	}
 
-	return codeElement.ReplaceAllStringFunc(html, func(code string) string {
-		return codeShortcode.ReplaceAllStringFunc(code, func(match string) string {
-			if match != "{{%" {
-				return match
+	return codeElement.ReplaceAllStringFunc(html, escapeCode)
+}
+
+// escapeCode leaves Hugo's own escape, `{{%/* x */%}}`, for Hugo to undo.
+func escapeCode(code string) string {
+	var b strings.Builder
+	closed := true
+	for {
+		start := strings.Index(code, "{{%")
+		if start < 0 {
+			b.WriteString(code)
+			return b.String()
+		}
+		b.WriteString(code[:start])
+		code = code[start:]
+		if closed && strings.HasPrefix(code, "{{%/*") {
+			const closer = "*/%}}"
+			if end := strings.Index(code, closer); end >= 0 {
+				b.WriteString(code[:end+len(closer)])
+				code = code[end+len(closer):]
+				continue
 			}
-			return "&#123;{%"
-		})
-	})
+			closed = false
+		}
+		b.WriteString("&#123;{%")
+		code = code[len("{{%"):]
+	}
 }
 
 // splitFrontMatter separates a leading front matter block from the body.

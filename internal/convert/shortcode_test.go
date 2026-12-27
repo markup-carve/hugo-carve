@@ -11,13 +11,16 @@ func TestConvert_ShortcodesInCodeAreEscaped(t *testing.T) {
 		source, want string
 		opts         Options
 	}{
-		"fence":        {"```text\n{{% w %}}\n```\n", `<code class="language-text">&#123;{% w %}}`, Options{}},
-		"span":         {"`{{% w %}}`\n", "<code>&#123;{% w %}}</code>", Options{}},
-		"diagram":      {"```mermaid\nA{{% x\n```\n", "A&#123;{% x</pre>", Options{Extensions: true}},
-		"Hugo escape":  {"`{{%/* w */%}}`\n", "<code>{{%/* w */%}}</code>", Options{}},
-		"open escape":  {"`{{%/* w`\n", "<code>&#123;{%/* w</code>", Options{}},
-		"raw mode":     {"```=html\n<code>{{% p %}}</code>\n```\n", "<code>{{% p %}}</code>", Options{RawHTML: true}},
-		"symbol value": {":w:\n", "<pre>{{% w %}}</pre>", Options{Symbols: map[string]string{"w": "<pre>{{% w %}}</pre>"}}},
+		"fence":           {"```text\n{{% w %}}\n```\n", `<code class="language-text">&#123;{% w %}}`, Options{}},
+		"span":            {"`{{% w %}}`\n", "<code>&#123;{% w %}}</code>", Options{}},
+		"diagram":         {"```mermaid\nA{{% x\n```\n", "A&#123;{% x</pre>", Options{Extensions: true}},
+		"Hugo escape":     {"`{{%/* w */%}}`\n", "<code>{{%/* w */%}}</code>", Options{}},
+		"open escape":     {"`{{%/* w`\n", "<code>&#123;{%/* w</code>", Options{}},
+		"raw mode":        {"```=html\n<code>{{% p %}}</code>\n```\n", "<code>{{% p %}}</code>", Options{RawHTML: true}},
+		"raw but article": {"`{{% w %}}`\n", "<code>&#123;{% w %}}</code>", Options{RawHTML: true, Profile: "article"}},
+		"unused symbol":   {"`{{% w %}}`\n", "<code>&#123;{% w %}}</code>", Options{Symbols: map[string]string{"n": "{{% n %}}"}}},
+		"two escapes":     {"`{{%/* a */%}} {{% b %}} {{%/* c`\n", "<code>{{%/* a */%}} &#123;{% b %}} &#123;{%/* c</code>", Options{}},
+		"symbol value":    {":w:\n", "<pre>{{% w %}}</pre>", Options{Symbols: map[string]string{"w": "<pre>{{% w %}}</pre>"}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			res, err := ConvertWithOptions(tc.source, tc.opts)
@@ -28,5 +31,12 @@ func TestConvert_ShortcodesInCodeAreEscaped(t *testing.T) {
 				t.Errorf("output lacks %q:\n%s", tc.want, res.Output)
 			}
 		})
+	}
+}
+
+func TestEscapeCode_OpenEscapesAreLinear(t *testing.T) {
+	code := strings.Repeat("{{%/*", 200_000)
+	if got := escapeCode(code); strings.Count(got, "&#123;{%/*") != 200_000 {
+		t.Error("not every opener is escaped")
 	}
 }
