@@ -168,15 +168,15 @@ func (o *outputs) overwritesForeign(page, content string) bool {
 // isListed reports whether a run wrote this content to the page. On a file system
 // that ignores case, the page can be listed under its old name.
 func (o *outputs) isListed(path, page, hash string) bool {
+	if slices.Contains(o.byHash[hash], page) {
+		return true
+	}
 	info, err := os.Stat(path)
 	if err != nil {
 		return false
 	}
 
 	return slices.ContainsFunc(o.byHash[hash], func(listed string) bool {
-		if listed == page {
-			return true
-		}
 		other, err := os.Stat(o.path(listed))
 
 		return err == nil && os.SameFile(info, other)
@@ -220,8 +220,11 @@ func (o *outputs) hasSource(page string) bool {
 
 	return slices.ContainsFunc(carveExts, func(ext string) bool {
 		return slices.ContainsFunc(spellings(ext), func(ext string) bool {
-			_, err := os.Lstat(stem + ext)
-			return !isAbsent(err)
+			info, err := os.Lstat(stem + ext)
+			if err != nil {
+				return !isAbsent(err)
+			}
+			return !info.IsDir()
 		})
 	})
 }

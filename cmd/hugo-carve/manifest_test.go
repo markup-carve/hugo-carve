@@ -411,12 +411,12 @@ func TestLeftovers_UnreadableSourceDirectoryKeepsPages(t *testing.T) {
 }
 
 func TestHasSource(t *testing.T) {
-	tr := newTree(t, "content/a.CrV", "content/b.crv.txt")
+	tr := newTree(t, "content/a.CrV", "content/b.crv.txt", "content/d.crv/x.crv")
 	o, err := openOutputs(tr.path("content"), tr.path("out"), true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for page, want := range map[string]bool{"a.html": true, "b.html": false, "none/c.html": false} {
+	for page, want := range map[string]bool{"a.html": true, "b.html": false, "d.html": false, "none/c.html": false} {
 		if got := o.hasSource(page); got != want {
 			t.Errorf("hasSource(%q) = %v", page, got)
 		}
