@@ -363,6 +363,8 @@ func (o *outputs) save() error {
 
 // clean removes every listed page of the content directory.
 func (c *converter) cleanOutputs(sources []string) error {
+	defer lockDirectory(c.outputs.root)()
+	c.outputs.reload()
 	removed, kept, err := c.outputs.removeLeftovers(false)
 	for _, page := range removed {
 		c.logf("  - removed %s\n", c.shownPath(page))
@@ -396,6 +398,7 @@ func (c *converter) cleanOutputs(sources []string) error {
 // finishOutputs updates the manifest after a conversion. A run that failed
 // removes nothing, but still lists what it wrote.
 func (c *converter) finishOutputs(failed bool) error {
+	defer lockDirectory(c.outputs.root)()
 	c.outputs.reload()
 	var err error
 	if !failed {

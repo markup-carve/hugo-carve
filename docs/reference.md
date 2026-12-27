@@ -84,6 +84,10 @@ directory: each run removes only the pages of its own, and a page that two of th
 write belongs to the last one. Content directories are told apart by their path
 relative to the output directory, so after you move one of them alone, its old pages stay.
 
+Runs that finish at the same moment update the list one after the other. On Windows, and
+on a file system without locks, one of them can lose its entries. A run waits at most ten
+seconds for the others.
+
 Conversion still replaces an HTML file that has the same name as a Carve source, so
 do not keep your own `about.html` next to `about.crv`. Once `.hugo-carve.json` exists,
 a run names each file on stderr whose content it did not write and now replaces.

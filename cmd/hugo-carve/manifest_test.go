@@ -1,9 +1,11 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -425,4 +427,66 @@ func TestHasSource(t *testing.T) {
 	if !o.hasSource("b.html") {
 		t.Error("a missing content directory must keep every page")
 	}
+}
+
+func TestLeftovers_RunsThatFinishTogetherKeepEveryEntry(t *testing.T) {
+	if !locksDirectories {
+		t.Skip("no directory lock on this system")
+	}
+	tr := newTree(t)
+	const runs = 40
+	// A large list keeps each update busy long enough to overlap with the others.
+	var filler []string
+	for i := range 2000 {
+		filler = append(filler, fmt.Sprintf("page%d.html", i))
+	}
+	var converters []*converter
+	for i := range runs {
+		content := fmt.Sprintf("c%d", i)
+		tr.write(content+"/a.crv", "# A\n")
+		o, err := openOutputs(tr.path(content), tr.path("out"), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		o.add(content+".html", content)
+		if i == 0 {
+			for _, page := range filler {
+				o.add(page, page)
+			}
+		}
+		converters = append(converters, &converter{quiet: true, warn: os.Stderr, outputs: o})
+	}
+	if err := converters[0].finishOutputs(false); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for _, c := range converters[1:] {
+		wg.Go(func() {
+			if err := c.finishOutputs(false); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if stored, _ := readManifest(converters[0].outputs.root); len(stored.Inputs) != runs {
+		t.Errorf("%d of %d content directories are listed", len(stored.Inputs), runs)
+	}
+}
+
+func TestClean_KeepsEntriesAddedSinceItStarted(t *testing.T) {
+	tr := newTree(t, "a/one.crv", "b/two.crv")
+	tr.run("a", "out")
+	o, err := openOutputs(tr.path("a"), tr.path("out"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.run("b", "out")
+	c := &converter{contentDir: tr.path("a"), outDir: tr.path("out"), clean: true, quiet: true, warn: os.Stderr, outputs: o}
+	if err := c.cleanOutputs(nil); err != nil {
+		t.Fatal(err)
+	}
+	tr.want(false, "out/one.html")
+	tr.remove("b/two.crv")
+	tr.run("b", "out")
+	tr.want(false, "out/two.html")
 }
