@@ -284,12 +284,18 @@ func bodyForEngine(frontMatter, body string) string {
 
 var codeElement = regexp.MustCompile(`(?s)<pre[ >].*?</pre>|<code[ >].*?</code>`)
 
+var textRun = regexp.MustCompile(`[^<>]+`)
+
 // escapeShortcodes keeps Hugo from running a `{{%` that a page shows as code.
 // The engine already writes `{{<` as `{{&lt;`.
 //
 // Raw HTML and symbol values may call a shortcode on purpose, and the output
 // does not tell their code from rendered code, so with either nothing changes.
 func escapeShortcodes(html, body string, opts Options) string {
+	// This profile shows a code block as a paragraph and lets no raw HTML or symbol through.
+	if opts.Profile == "minimal" {
+		return textRun.ReplaceAllStringFunc(html, escapeCode)
+	}
 	// The other profiles do not let raw HTML through.
 	raw := opts.RawHTML && (opts.Profile == "" || opts.Profile == "full")
 	if raw || !strings.Contains(html, "{{%") {

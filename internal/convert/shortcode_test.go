@@ -23,6 +23,11 @@ func TestConvert_ShortcodesInCodeAreEscaped(t *testing.T) {
 		"unused symbol":   {"`{{% w %}}`\n", "<code>&#123;{% w %}}</code>", Options{Symbols: map[string]string{"n": "{{% n %}}"}}},
 		"two escapes":     {"`{{%/* a */%}} {{% b %}} {{%/* c`\n", "<code>{{%/* a */%}} &#123;{% b %}} &#123;{%/* c</code>", Options{}},
 		"symbol value":    {":w:\n", "<pre>{{% w %}}</pre>", Options{Symbols: map[string]string{"w": "<pre>{{% w %}}</pre>"}}},
+		"minimal fence":   {"```text\na {{% w %}}\n\nb {{%/* h */%}}\n```\n", "<p>a &#123;{% w %}}\n\nb {{%/* h */%}}</p>", Options{Profile: "minimal"}},
+		"minimal list":    {"- a\n  ```\n  {{% w %}}\n  ```\n", "<p>&#123;{% w %}}</p>", Options{Profile: "minimal"}},
+		"minimal raw":     {"```\n{{% w %}}\n```\n", "<p>&#123;{% w %}}</p>", Options{Profile: "minimal", RawHTML: true}},
+		"minimal symbol":  {"```\n{{% n %}}\n```\n\n:n:\n", "<p>&#123;{% n %}}</p>", Options{Profile: "minimal", Symbols: map[string]string{"n": "{{% n %}}"}}},
+		"minimal span":    {"`{{%/* a` `{{% w %}}`\n", "<code>&#123;{%/* a</code> <code>&#123;{% w %}}</code>", Options{Profile: "minimal"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			res, err := ConvertWithOptions(tc.source, tc.opts)

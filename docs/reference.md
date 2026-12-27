@@ -58,7 +58,8 @@ A shortcode written in code, such as `{{% note %}}` in a code block, is shown an
 not run: its first brace is written as `&#123;`. Hugo's own escape
 `{{%/* note */%}}` still works. On a page rendered with `--raw-html`, or one
 that uses a symbol whose value calls a shortcode, nothing is escaped, so use Hugo's
-escape there.
+escape there. `--profile minimal` turns a code block into a paragraph and lets neither
+raw HTML nor symbols through, so there no `{{%` runs, in code or in text.
 
 The converter is **idempotent**: it always reconverts from the `.crv` source,
 so re-running it produces identical output.
