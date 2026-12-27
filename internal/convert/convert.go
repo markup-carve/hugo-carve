@@ -239,10 +239,12 @@ func convertWithEngineOptions(source string, opts Options, carveOpts carve.Optio
 
 // bodyForEngine keeps a leading bare `---` line of the body as text. Only line
 // one of a document opens a bare front matter block, and the split moved it there.
+// The em dash is what the line renders as, and its three bytes keep offsets and
+// the size a profile caps.
 func bodyForEngine(frontMatter, body string) string {
 	first, _, _ := strings.Cut(body, "\n")
 	if frontMatter != "" && isCarveCloser(first) {
-		return "\n" + body
+		return "\u2014" + body[len("---"):]
 	}
 
 	return body
@@ -364,8 +366,9 @@ func splitAttributed(s string) (block, rest string, ok bool) {
 	return block, rest, true
 }
 
-// opensFrontMatter asks the engine whether lead holds only attributes, so that
-// a typed block right after it is the front matter of the document.
+// opensFrontMatter asks the engine whether lead holds only attributes and line
+// comments, so that a typed block right after it is the front matter of the
+// document. The engine then starts the block at the attributes, on line one.
 func opensFrontMatter(lead string) bool {
 	parsed, err := carve.Parse(context.Background(), lead+"---yaml\n---\n", carve.Options{})
 	if err != nil {
@@ -374,10 +377,17 @@ func opensFrontMatter(lead string) bool {
 	var tree struct {
 		Children []struct {
 			Type string `json:"type"`
+			Pos  struct {
+				StartLine int `json:"startLine"`
+			} `json:"pos"`
 		} `json:"children"`
 	}
+	if json.Unmarshal(parsed.Tree, &tree) != nil || len(tree.Children) == 0 {
+		return false
+	}
+	last := tree.Children[len(tree.Children)-1]
 
-	return json.Unmarshal(parsed.Tree, &tree) == nil && len(tree.Children) == 1 && tree.Children[0].Type == "frontmatter"
+	return last.Type == "frontmatter" && last.Pos.StartLine == 1
 }
 
 // UnexpandedIncludes returns the include directives of a page that is

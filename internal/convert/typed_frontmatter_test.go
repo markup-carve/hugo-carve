@@ -95,7 +95,7 @@ func TestConvert_DashLineAfterFrontMatterKeepsTheBody(t *testing.T) {
 // Attributes may precede a typed block that opens the document (C2-B-161, C2-B-233).
 func TestConvert_AttributedFrontMatterReachesHugo(t *testing.T) {
 	const want = "---\ntitle: T\ndraft: true\n---\n"
-	for _, lead := range []string{"{#meta}\n", "{#meta}\n{.a}\n", "  {#meta} \n", "\t{#meta}\n", "\uFEFF{#meta}\n"} {
+	for _, lead := range []string{"{#meta}\n", "{#meta}\n{.a}\n", "  {#meta} \n", "\t{#meta}\n", "\uFEFF{#meta}\n", "{#meta}\n%% note\n", "{#meta}\n%% note\n{.a}\n"} {
 		source := lead + "---yaml\ntitle: T\ndraft: true\n---\n\n# Body\n"
 		res, err := Convert(source)
 		if err != nil {
@@ -110,6 +110,8 @@ func TestConvert_AttributedFrontMatterReachesHugo(t *testing.T) {
 func TestConvert_OtherAttributedBlocksStayInTheBody(t *testing.T) {
 	for _, source := range []string{
 		"\n---yaml\ntitle: T\n---\n\nbody\n",
+		"%% note\n---yaml\ntitle: T\n---\n\nbody\n",
+		"{#meta}\n%%%\nnote\n%%%\n---yaml\ntitle: T\n---\n\nbody\n",
 		"{#meta}\n\n---yaml\ntitle: T\n---\n\nbody\n",
 		"{#meta}\n---\ntitle: T\n---\n\nbody\n",
 		"{#meta}\n---neon\ntitle: T\n---\n\nbody\n",
@@ -122,5 +124,12 @@ func TestConvert_OtherAttributedBlocksStayInTheBody(t *testing.T) {
 		if res.FrontMatter != "" || !strings.Contains(res.BodyHTML, "body") {
 			t.Errorf("Convert(%q) = front matter %q, body %q", source, res.FrontMatter, res.BodyHTML)
 		}
+	}
+}
+
+func TestConvert_DashLineAfterFrontMatterFitsTheProfileCap(t *testing.T) {
+	body := "---\n" + strings.Repeat("a", 9_996)
+	if _, err := ConvertWithOptions("---\ntitle: T\n---\n"+body, Options{Profile: "minimal"}); err != nil {
+		t.Error(err)
 	}
 }
