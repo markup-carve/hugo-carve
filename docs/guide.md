@@ -33,7 +33,9 @@ required.
 
 Use `--out` to keep generated HTML outside the authored content tree. Other
 content and page resources must then be copied or mounted into that tree.
-`--clean` removes generated pages. For local preview, rerun the converter when
+A run also removes the page of a source that is gone, and `--clean` removes all
+generated pages. Both use the list in `.hugo-carve.json` and keep every other file.
+For local preview, rerun the converter when
 a Carve source or include changes.
 
 ## Includes and rendering policy

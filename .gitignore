@@ -10,6 +10,7 @@
 # Generated HTML produced by the preprocessor from .crv sources.
 # These are build artifacts; the .crv files are the source of truth.
 /example/content/**/*.html
+/example/content/.hugo-carve.json
 
 # Scratch / temp files
 _*
