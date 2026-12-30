@@ -260,13 +260,28 @@ func unclosedFrontMatter(diagnostics []carve.Diagnostic, source string, shift in
 		}
 		// The engine counts an invalid byte as the three bytes of U+FFFD.
 		if d.Range != nil && shift+d.Range.StartOffset <= len(source) && utf8.ValidString(source) {
-			return fmt.Errorf("line %d: %w", strings.Count(source[:shift+d.Range.StartOffset], "\n")+1, ErrUnclosedFrontMatter)
+			return fmt.Errorf("line %d: %w", openerLine(source, shift+d.Range.StartOffset), ErrUnclosedFrontMatter)
 		}
 
 		return ErrUnclosedFrontMatter
 	}
 
 	return nil
+}
+
+// openerLine is the line of the first front matter opener at or after start.
+// Since Carve 0.2.4 the engine starts the block at the attributes before it.
+func openerLine(source string, start int) int {
+	first := strings.Count(source[:start], "\n") + 1
+	line := first
+	for text := range strings.Lines(source[start:]) {
+		if isCarveOpener(text) {
+			return line
+		}
+		line++
+	}
+
+	return first
 }
 
 // bodyForEngine keeps a leading `---` or `---yaml` line of the body as text. It
