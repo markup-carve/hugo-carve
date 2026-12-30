@@ -23,7 +23,8 @@ the pages of deleted sources.
 - The run stops with an error where it used to drop content: front matter
   without a closing `---` line, `---json` front matter that holds `null`, front
   matter after an attribute line in a form Hugo cannot read, and a `null` value
-  in a symbols file (#89).
+  in a symbols file (#89). The error for a missing closing line names the line
+  of the opener (#95).
 - A `{{% name %}}` shown in code is no longer run by Hugo (#88), also under
   `--profile minimal` (#92). Pages rendered with `--raw-html`, or that use a
   symbol whose value calls a shortcode, are not escaped.
