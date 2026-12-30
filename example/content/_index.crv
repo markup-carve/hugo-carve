@@ -17,4 +17,4 @@ Hugo has no public plugin API for new markup languages, so we convert
 - The Carve body is rendered to HTML by the embedded engine.
 - Re-running the converter is idempotent.
 
-Read more at the [Carve site](https://github.com/markup-carve).
+Read more at the [Carve site](https://markup-carve.github.io/carve/).

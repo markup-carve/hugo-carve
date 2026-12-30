@@ -1,29 +1,34 @@
 package convert
 
-import carve "github.com/markup-carve/carve-go"
+import (
+	"slices"
 
-// The Carve 0.2 standard extensions that make up the bundle: every name in
-// carve.StandardExtensions except carve.inlineFootnotesToParentheses, which
-// rewrites footnotes and was never part of the 0.1 bundle, plus the dot and
-// puml fence words of the graphviz and plantuml presets.
+	carve "github.com/markup-carve/carve-go"
+)
+
+// bundleExtensionKeys makes up the bundle: every name in carve.StandardExtensions
+// except carve.inlineFootnotesToParentheses, which rewrites footnotes and was
+// never part of the 0.1 bundle.
+//
+// The dot and puml fence words are added because the graphviz and plantuml
+// presets claim only their own word. A carve-go that lists them itself must not
+// get them twice: the engine refuses a second claim of a fence name.
 var bundleExtensionKeys = func() []string {
 	var keys []string
-	for _, name := range carve.StandardExtensions {
-		if name != "carve.inlineFootnotesToParentheses" {
+	for _, name := range append(slices.Clone(carve.StandardExtensions), "carve.fencedRender.dot", "carve.fencedRender.puml") {
+		if name != "carve.inlineFootnotesToParentheses" && !slices.Contains(keys, name) {
 			keys = append(keys, name)
 		}
 	}
-	// A named preset claims only its own fence word; 0.1 graphviz also
-	// claimed dot, and plantuml also puml.
-	return append(keys, "carve.fencedRender.dot", "carve.fencedRender.puml")
+	return keys
 }()
 
 // bundleRenderers selects the standard renderer of every bundled extension
-// that has one.
+// that has one. The engine refuses one for carve.tab: carve.tabs renders it.
 func bundleRenderers() map[string]string {
 	out := make(map[string]string, len(bundleExtensionKeys))
 	for _, name := range bundleExtensionKeys {
-		if name != "carve.cite" {
+		if name != "carve.cite" && name != "carve.tab" {
 			out[name] = "standard"
 		}
 	}

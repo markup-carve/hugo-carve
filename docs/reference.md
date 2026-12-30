@@ -391,7 +391,7 @@ back as the engine's own message, and names are case-sensitive:
 
 ```
 $ hugo-carve --content content --profile COMMENT
-hugo-carve: convert "content/page.crv": render 105-byte carve body under profile "COMMENT": carve2: option profile: "COMMENT" is not a value of the option
+hugo-carve: convert "content/page.crv": render 105-byte carve body under profile "COMMENT": carve: option profile: "COMMENT" is not a value of the option
 $ echo $?
 1
 ```
@@ -408,7 +408,7 @@ A body over the cap is an ERROR that names the cap and the actual size, and no
 
 ```
 $ hugo-carve --content content --profile minimal
-hugo-carve: convert "content/page.crv": render 10002-byte carve body under profile "minimal": carve2: the input is longer than the 10000 bytes the profile minimal accepts
+hugo-carve: convert "content/page.crv": render 10002-byte carve body under profile "minimal": carve: the input is longer than the 10000 bytes the profile minimal accepts
 $ echo $?
 1
 ```
@@ -512,7 +512,7 @@ title = "Carve on Hugo"
 date = 2026-06-20
 +++
 
-# Welcome to Carve on Hugo
+= Welcome to Carve on Hugo
 
 This page was authored in *Carve* and converted to HTML by /hugo-carve/.
 

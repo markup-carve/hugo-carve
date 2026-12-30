@@ -30,6 +30,12 @@ required.
 
 ## Build a site
 
+Convert the Carve pages, then run Hugo:
+
+```bash
+hugo-carve --content content
+hugo
+```
 
 Use `--out` to keep generated HTML outside the authored content tree. Other
 content and page resources must then be copied or mounted into that tree.
