@@ -9,6 +9,45 @@ so engine pin moves get an entry of their own.
 
 ## [Unreleased]
 
+## v0.2.3 - 2026-12-30
+
+This release stops conversions that lost content without a message, and removes
+the pages of deleted sources.
+
+### Fixes
+
+- A `---` line right after the front matter stays text. It used to open a second
+  block that swallowed the page (#88).
+- Front matter after an attribute line, such as `{#meta}` before `---yaml`,
+  reaches Hugo. A page with `draft: true` written that way was published (#88).
+- The run stops with an error where it used to drop content: front matter
+  without a closing `---` line, `---json` front matter that holds `null`, front
+  matter after an attribute line in a form Hugo cannot read, and a `null` value
+  in a symbols file (#89).
+- A `{{% name %}}` shown in code is no longer run by Hugo (#88), also under
+  `--profile minimal` (#92). Pages rendered with `--raw-html`, or that use a
+  symbol whose value calls a shortcode, are not escaped.
+- The documented Hugo settings accept Markdown pages next to Carve pages and
+  ignore `.CRV` sources. Copy both lines again: `allowContent` lists
+  `'^text/markdown$'` too, and `ignoreFiles` is `'(?i)\.crv$'` (#88).
+- A byte order mark no longer shifts the column of lint findings on line 1 (#88).
+- `--deps` without `--includes` lists the include directives of each page under
+  `unresolved` instead of writing an empty file (#88).
+- A content directory given as a symbolic link is converted (#90).
+- The example stylesheet shows static code groups, tabs from the seventh on, and
+  spoilers on hover or tap. Copy `carve.css` again if your site uses it (#87).
+
+### Improvements
+
+- A run removes the page of a source that was deleted or renamed. The pages are
+  listed in `.hugo-carve.json` in the output directory; commit that file together
+  with the generated pages, or ignore both (#90). Runs that share an output
+  directory update the list one after the other, except on Windows (#92).
+- `--clean` removes only listed pages and keeps your own HTML files. On an
+  existing site, run the converter once before `--clean` (#90).
+- The guide shows the two build commands again, and the reference quotes the
+  current error messages (#93).
+
 ## v0.2.2 - 2026-12-19
 
 Hugo page rendering and lint follow the Carve 0.2.3 engine through the
