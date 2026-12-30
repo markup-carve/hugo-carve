@@ -180,8 +180,8 @@ func TestBundleIsTheStandardList(t *testing.T) {
 	}
 }
 
-// Leave one out, in 0.2 names: without carve.spoiler the same document comes
-// back unenabled.
+// Leave one out, in 0.2 names: without carve.spoiler the same document has no
+// spoiler. carve.spoilerBlock can still claim the node and leave plain text.
 func TestTheBundleIsWhatEnablesTheSpoiler(t *testing.T) {
 	var without []string
 	for _, k := range bundleExtensionKeys {
@@ -193,7 +193,7 @@ func TestTheBundleIsWhatEnablesTheSpoiler(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToHTMLOptions: %v", err)
 	}
-	if !strings.Contains(got, spoilerOff) {
+	if strings.Contains(got, spoilerOn) {
 		t.Errorf("dropping carve.spoiler from the bundle changed nothing:\n%s", got)
 	}
 }

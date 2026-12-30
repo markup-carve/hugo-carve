@@ -168,6 +168,16 @@ func TestConvert_UnclosedFrontMatterIsAnError(t *testing.T) {
 	}
 }
 
+func TestOpenerLine_SkipsTheAttributes(t *testing.T) {
+	source := "---\ntitle: T\n---\n\n{#meta}\n%% note\n---yaml\nLost\n"
+	attributes := strings.Index(source, "{#meta}")
+	for start, want := range map[int]int{attributes: 7, strings.Index(source, "---yaml"): 7, len(source) - 5: 8, len(source): 9} {
+		if got := openerLine(source, start); got != want {
+			t.Errorf("openerLine at %d = %d, want %d", start, got, want)
+		}
+	}
+}
+
 func TestConvert_UnclosedFrontMatterInAnIncludeNamesTheFile(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "frag.crv"), []byte("---yaml\nx: 1\n\nLost\n"), 0o644); err != nil {
