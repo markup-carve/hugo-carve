@@ -1,6 +1,7 @@
 package convert
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -267,6 +268,34 @@ func TestExtensionsResolveCitations(t *testing.T) {
 	for _, want := range []string{`data-cite-key="knuth1984"`, `<li id="ref-knuth1984">Knuth.</li>`} {
 		if !strings.Contains(res.BodyHTML, want) {
 			t.Errorf("-extensions output lacks %s:\n%s", want, res.BodyHTML)
+		}
+	}
+}
+
+// carve-go 0.2.4 lists carve.fencedRender.dot and .puml itself, and the engine
+// refuses a fence name that two extensions claim.
+func TestBundleNamesEachExtensionOnce(t *testing.T) {
+	keys := bundleExtensions()
+	for _, name := range []string{"carve.fencedRender.dot", "carve.fencedRender.puml"} {
+		if !slices.Contains(keys, name) {
+			t.Errorf("%s is not in the bundle", name)
+		}
+	}
+	slices.Sort(keys)
+	if unique := slices.Compact(slices.Clone(keys)); len(unique) != len(keys) {
+		t.Errorf("the bundle names an extension twice: %v", keys)
+	}
+}
+
+func TestExtensionsRenderTabs(t *testing.T) {
+	src := "::: tabs\n::: tab {title=First}\none\n:::\n::: tab {title=Second}\ntwo\n:::\n:::\n"
+	res, err := ConvertWithOptions(src, Options{Extensions: true})
+	if err != nil {
+		t.Fatalf("ConvertWithOptions: %v", err)
+	}
+	for _, want := range []string{`class="tabs"`, "First", "Second"} {
+		if !strings.Contains(res.BodyHTML, want) {
+			t.Errorf("tabs lack %s:\n%s", want, res.BodyHTML)
 		}
 	}
 }
