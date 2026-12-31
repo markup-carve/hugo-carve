@@ -56,7 +56,8 @@ foo.crv  ──hugo-carve──▶  foo.html  ──hugo──▶  public/foo/in
 
 A shortcode written in code, such as `{{% note %}}` in a code block, is shown and
 not run: its first brace is written as `&#123;`, or as `\u007b` in the JSON data
-of a chart. Hugo's own escape `{{%/* note */%}}` still works. On a page rendered
+of a chart. Chart data that needs the shortcode to become valid JSON, such as
+`{"data": {{< values >}}}`, still runs it. Hugo's own escape `{{%/* note */%}}` still works. On a page rendered
 with `--raw-html`, or one that uses a symbol whose value calls a shortcode, nothing is escaped, so use Hugo's
 escape there. `--profile minimal` turns a code block into a paragraph and lets neither
 raw HTML nor symbols through, so there no `{{%` runs, in code or in text.

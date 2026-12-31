@@ -299,7 +299,11 @@ func bodyForEngine(frontMatter, body string) string {
 
 var codeElement = regexp.MustCompile(`(?s)<pre[ >].*?</pre>|<code[ >].*?</code>`)
 
-var jsonScript = regexp.MustCompile(`(?s)<script type="application/json">.*?</script>`)
+var (
+	jsonScript = regexp.MustCompile(`(?s)(<script type="application/json">)(.*?)(</script>)`)
+	jsonString = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
+	chartLabel = regexp.MustCompile(` role="img" aria-label="[^"]*"`)
+)
 
 var textRun = regexp.MustCompile(`[^<>]+`)
 
@@ -319,18 +323,32 @@ func escapeShortcodes(html, body string, opts Options) string {
 		return html
 	}
 	if strings.Contains(html, "{{<") && !symbolCalls("{{<", html, body, opts) {
-		html = jsonScript.ReplaceAllStringFunc(html, func(script string) string {
-			return strings.ReplaceAll(script, "{{<", `\u007b{<`)
+		html = escapeJSONStrings(html, func(text string) string {
+			return strings.ReplaceAll(text, "{{<", `\u007b{<`)
 		})
 	}
 	if !strings.Contains(html, "{{%") || symbolCalls("{{%", html, body, opts) {
 		return html
 	}
-	html = jsonScript.ReplaceAllStringFunc(html, func(script string) string {
-		return escapePercent(script, `\u007b{%`)
+	html = escapeJSONStrings(html, func(text string) string {
+		return escapePercent(text, `\u007b{%`)
 	})
+	html = chartLabel.ReplaceAllStringFunc(html, escapeCode)
 
 	return codeElement.ReplaceAllStringFunc(html, escapeCode)
+}
+
+// escapeJSONStrings applies escape to each string in the JSON scripts. A script
+// that is no valid JSON yet needs its shortcodes to run, so it stays as it is.
+func escapeJSONStrings(html string, escape func(string) string) string {
+	return jsonScript.ReplaceAllStringFunc(html, func(script string) string {
+		parts := jsonScript.FindStringSubmatch(script)
+		if !json.Valid([]byte(parts[2])) {
+			return script
+		}
+
+		return parts[1] + jsonString.ReplaceAllStringFunc(parts[2], escape) + parts[3]
+	})
 }
 
 // symbolCalls reports whether the page uses a symbol whose value holds opener.
