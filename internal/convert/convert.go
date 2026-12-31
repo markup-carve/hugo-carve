@@ -299,10 +299,12 @@ func bodyForEngine(frontMatter, body string) string {
 
 var codeElement = regexp.MustCompile(`(?s)<pre[ >].*?</pre>|<code[ >].*?</code>`)
 
+var jsonScript = regexp.MustCompile(`(?s)<script type="application/json">.*?</script>`)
+
 var textRun = regexp.MustCompile(`[^<>]+`)
 
 // escapeShortcodes keeps Hugo from running a `{{%` that a page shows as code.
-// The engine already writes `{{<` as `{{&lt;`.
+// The engine already writes `{{<` as `{{&lt;`, except in the JSON script of a chart.
 //
 // Raw HTML and symbol values may call a shortcode on purpose, and the output
 // does not tell their code from rendered code, so with either nothing changes.
@@ -313,24 +315,46 @@ func escapeShortcodes(html, body string, opts Options) string {
 	}
 	// The other profiles do not let raw HTML through.
 	raw := opts.RawHTML && (opts.Profile == "" || opts.Profile == "full")
-	if raw || !strings.Contains(html, "{{%") {
+	if raw {
 		return html
 	}
-	for name, value := range opts.Symbols {
-		if !strings.Contains(value, "{{%") || !strings.Contains(html, value) {
-			continue
-		}
-		// An included file can use the symbol too, and its source is not at hand here.
-		if opts.Includes || strings.Contains(body, ":"+name+":") {
-			return html
-		}
+	if strings.Contains(html, "{{<") && !symbolCalls("{{<", html, body, opts) {
+		html = jsonScript.ReplaceAllStringFunc(html, func(script string) string {
+			return strings.ReplaceAll(script, "{{<", `\u007b{<`)
+		})
 	}
+	if !strings.Contains(html, "{{%") || symbolCalls("{{%", html, body, opts) {
+		return html
+	}
+	html = jsonScript.ReplaceAllStringFunc(html, func(script string) string {
+		return escapePercent(script, `\u007b{%`)
+	})
 
 	return codeElement.ReplaceAllStringFunc(html, escapeCode)
 }
 
-// escapeCode leaves Hugo's own escape, `{{%/* x */%}}`, for Hugo to undo.
+// symbolCalls reports whether the page uses a symbol whose value holds opener.
+func symbolCalls(opener, html, body string, opts Options) bool {
+	for name, value := range opts.Symbols {
+		if !strings.Contains(value, opener) || !strings.Contains(html, value) {
+			continue
+		}
+		// An included file can use the symbol too, and its source is not at hand here.
+		if opts.Includes || strings.Contains(body, ":"+name+":") {
+			return true
+		}
+	}
+
+	return false
+}
+
 func escapeCode(code string) string {
+	return escapePercent(code, "&#123;{%")
+}
+
+// escapePercent writes `{{%` as escaped. It leaves Hugo's own escape,
+// `{{%/* x */%}}`, for Hugo to undo.
+func escapePercent(code, escaped string) string {
 	var b strings.Builder
 	closed := true
 	for {
@@ -349,7 +373,7 @@ func escapeCode(code string) string {
 			}
 			closed = false
 		}
-		b.WriteString("&#123;{%")
+		b.WriteString(escaped)
 		code = code[len("{{%"):]
 	}
 }

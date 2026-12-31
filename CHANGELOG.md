@@ -38,7 +38,8 @@ through the published carve-go v0.2.4 module (#94).
   in a symbols file (#89). The error for a missing closing line names the line
   of the opener (#95).
 - A `{{% name %}}` shown in code is no longer run by Hugo (#88), also under
-  `--profile minimal` (#92). Pages rendered with `--raw-html`, or that use a
+  `--profile minimal` (#92). The same holds for the JSON data of a chart, where
+  `{{< name >}}` ran too (#94). Pages rendered with `--raw-html`, or that use a
   symbol whose value calls a shortcode, are not escaped.
 - The documented Hugo settings accept Markdown pages next to Carve pages and
   ignore `.CRV` sources. Copy both lines again: `allowContent` lists

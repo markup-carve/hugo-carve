@@ -47,13 +47,14 @@ func TestReadmeQuickStartBuildsASite(t *testing.T) {
 	writeFile(t, filepath.Join(site, "content", "existing.md"), "---\ntitle: Existing\n---\nMarkdown *text*.\n")
 	writeFile(t, filepath.Join(site, "content", "upper", "index.CRV"), "# Upper\n")
 	writeFile(t, filepath.Join(site, "content", "shortcode.crv"), "```text\n{{% example_widget %}} {{%/* hugo */%}}\n```\n")
+	writeFile(t, filepath.Join(site, "content", "chart.crv"), "{chart=bar}\n|= A |= `{{< b >}}` |\n| `{{% w %}}` | 1 |\n")
 
 	devNull, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer devNull.Close()
-	if err := run([]string{"--content", filepath.Join(site, "content")}, devNull, devNull); err != nil {
+	if err := run([]string{"--content", filepath.Join(site, "content"), "--extensions"}, devNull, devNull); err != nil {
 		t.Fatalf("hugo-carve: %v", err)
 	}
 	hugoRun(t, site, hugo)
@@ -75,6 +76,7 @@ func TestReadmeQuickStartBuildsASite(t *testing.T) {
 	for path, want := range map[string]string{
 		"existing":  "<em>text</em>",
 		"shortcode": "&#123;{% example_widget %}} {{% hugo %}}",
+		"chart":     `"labels":["\u007b{% w %}}"],"datasets":[{"label":"\u007b{< b >}}"`,
 	} {
 		page, err := os.ReadFile(filepath.Join(site, "public", path, "index.html"))
 		if err != nil {

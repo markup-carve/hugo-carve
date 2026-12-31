@@ -28,6 +28,11 @@ func TestConvert_ShortcodesInCodeAreEscaped(t *testing.T) {
 		"minimal raw":     {"```\n{{% w %}}\n```\n", "<p>&#123;{% w %}}</p>", Options{Profile: "minimal", RawHTML: true}},
 		"minimal symbol":  {"```\n{{% n %}}\n```\n\n:n:\n", "<p>&#123;{% n %}}</p>", Options{Profile: "minimal", Symbols: map[string]string{"n": "{{% n %}}"}}},
 		"minimal span":    {"`{{%/* a` `{{% w %}}`\n", "<code>&#123;{%/* a</code> <code>&#123;{% w %}}</code>", Options{Profile: "minimal"}},
+		"chart table":     {"{chart=bar}\n|= `{{< b >}}` |= B |\n| `{{% w %}}` | 1 |\n| `{{%/* h */%}}` | 2 |\n", `"labels":["\u007b{% w %}}","{{%/* h */%}}"]`, Options{Extensions: true}},
+		"chart angle":     {"{chart=bar}\n|= A |= `{{< b >}}` |\n| a | 1 |\n", `"label":"\u007b{< b >}}"`, Options{Extensions: true}},
+		"chart fence":     {"``` chart\n{\"a\":\"{{% w %}} {{< b >}}\"}\n```\n", `{"a":"\u007b{% w %}} \u007b{< b >}}"}`, Options{Extensions: true}},
+		"chart article":   {"``` vega-lite\n{\"a\":\"{{< b >}}\"}\n```\n", `{"a":"\u007b{< b >}}"}`, Options{Extensions: true, Profile: "article"}},
+		"symbol script":   {":w:\n", `<script type="application/json">{{< w >}}</script>`, Options{Symbols: map[string]string{"w": `<script type="application/json">{{< w >}}</script>`}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			res, err := ConvertWithOptions(tc.source, tc.opts)
