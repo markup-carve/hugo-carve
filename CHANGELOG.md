@@ -12,10 +12,22 @@ so engine pin moves get an entry of their own.
 ## v0.2.3 - 2026-12-30
 
 This release stops conversions that lost content without a message, and removes
-the pages of deleted sources.
+the pages of deleted sources. Pages render and lint with the Carve 0.2.4 engine
+through the published carve-go v0.2.4 module (#94).
+
+### Breaking
+
+- One page expands at most 1,000 includes. Later directives stay in the page as
+  text, and the run reports `include-budget`. Split a page that needs more (#94).
+- `--lint-rule` accepts lint rules only. A name such as `include-not-found`
+  stops the run, so remove it (#94).
 
 ### Fixes
 
+- A straight quote after a colon or an equals sign closes when a space, the end
+  of the text or closing punctuation follows, so `"Note:"` ends in a closing
+  quote. In `ext=".crv"` the first quote now closes too; put such a value in a
+  code span (#94).
 - A `---` line right after the front matter stays text. It used to open a second
   block that swallowed the page (#88).
 - Front matter after an attribute line, such as `{#meta}` before `---yaml`,
@@ -40,6 +52,11 @@ the pages of deleted sources.
 
 ### Improvements
 
+- `--extensions` turns a table with `chart=bar`, `chart=line` or `chart=pie` into
+  Chart.js data and keeps the table (#94).
+- `--lint` reports the separator row of a pasted Markdown table as
+  `markdown-table-separator-row`, so `--lint-strict` can fail on a page that
+  passed before (#94).
 - A run removes the page of a source that was deleted or renamed. The pages are
   listed in `.hugo-carve.json` in the output directory; commit that file together
   with the generated pages, or ignore both (#90). Runs that share an output

@@ -1,5 +1,5 @@
-github.com/markup-carve/carve-go v0.2.3 h1:pD/rBwKCbRYXQ0HhoN/RFjMK6ipF8AMk9BgAhJ+H7d8=
-github.com/markup-carve/carve-go v0.2.3/go.mod h1:X+Un6Q0ALNQLzXA/wa2hZEHwqHzNT39Zlf1+GAxOOZw=
+github.com/markup-carve/carve-go v0.2.4 h1:M1RsSju5RBdF8tF4XwTFJDupkJ91NFxEvH6hnHz4eh0=
+github.com/markup-carve/carve-go v0.2.4/go.mod h1:X+Un6Q0ALNQLzXA/wa2hZEHwqHzNT39Zlf1+GAxOOZw=
 github.com/tetratelabs/wazero v1.12.0 h1:DuWcpNu/FzgEXgGBDp8J1Spc+CWOvvtvVyjKlaZopYU=
 github.com/tetratelabs/wazero v1.12.0/go.mod h1:LvKtzl2RqO4gyF27BiXU+nKAjcV8f38U+kP/q2vgxh0=
 golang.org/x/sys v0.44.0 h1:ildZl3J4uzeKP07r2F++Op7E9B29JRUy+a27EibtBTQ=
