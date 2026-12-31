@@ -299,10 +299,16 @@ func bodyForEngine(frontMatter, body string) string {
 
 var codeElement = regexp.MustCompile(`(?s)<pre[ >].*?</pre>|<code[ >].*?</code>`)
 
+var (
+	jsonScript = regexp.MustCompile(`(?s)(<script type="application/json">)(.*?)(</script>)`)
+	jsonString = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
+	chartLabel = regexp.MustCompile(` aria-label="[^"]*"><script type="application/json">`)
+)
+
 var textRun = regexp.MustCompile(`[^<>]+`)
 
 // escapeShortcodes keeps Hugo from running a `{{%` that a page shows as code.
-// The engine already writes `{{<` as `{{&lt;`.
+// The engine already writes `{{<` as `{{&lt;`, except in the JSON script of a chart.
 //
 // Raw HTML and symbol values may call a shortcode on purpose, and the output
 // does not tell their code from rendered code, so with either nothing changes.
@@ -313,24 +319,68 @@ func escapeShortcodes(html, body string, opts Options) string {
 	}
 	// The other profiles do not let raw HTML through.
 	raw := opts.RawHTML && (opts.Profile == "" || opts.Profile == "full")
-	if raw || !strings.Contains(html, "{{%") {
+	if raw || !strings.Contains(html, "{{") {
 		return html
 	}
+	percent := symbolCalls("{{%", html, body, opts)
+	if !percent && !symbolCalls("{{<", html, body, opts) {
+		html = escapeJSONStrings(html, func(text string) string {
+			return escapePercent(strings.ReplaceAll(text, "{{<", `\u007b{<`), `\u007b{%`)
+		})
+	}
+	if percent || !strings.Contains(html, "{{%") {
+		return html
+	}
+	html = chartLabel.ReplaceAllStringFunc(html, escapeCode)
+
+	// The data of a chart can hold a `<pre>` that is no element.
+	var b strings.Builder
+	from := 0
+	for _, script := range jsonScript.FindAllStringIndex(html, -1) {
+		b.WriteString(codeElement.ReplaceAllStringFunc(html[from:script[0]], escapeCode))
+		b.WriteString(html[script[0]:script[1]])
+		from = script[1]
+	}
+	b.WriteString(codeElement.ReplaceAllStringFunc(html[from:], escapeCode))
+
+	return b.String()
+}
+
+// escapeJSONStrings applies escape to each string in the JSON scripts. A script
+// that is no valid JSON yet needs its shortcodes to run, so it stays as it is.
+func escapeJSONStrings(html string, escape func(string) string) string {
+	return jsonScript.ReplaceAllStringFunc(html, func(script string) string {
+		parts := jsonScript.FindStringSubmatch(script)
+		if !json.Valid([]byte(parts[2])) {
+			return script
+		}
+
+		return parts[1] + jsonString.ReplaceAllStringFunc(parts[2], escape) + parts[3]
+	})
+}
+
+// symbolCalls reports whether the page uses a symbol whose value holds opener.
+func symbolCalls(opener, html, body string, opts Options) bool {
 	for name, value := range opts.Symbols {
-		if !strings.Contains(value, "{{%") || !strings.Contains(html, value) {
+		if !strings.Contains(value, opener) || !strings.Contains(html, value) {
 			continue
 		}
 		// An included file can use the symbol too, and its source is not at hand here.
 		if opts.Includes || strings.Contains(body, ":"+name+":") {
-			return html
+			return true
 		}
 	}
 
-	return codeElement.ReplaceAllStringFunc(html, escapeCode)
+	return false
 }
 
-// escapeCode leaves Hugo's own escape, `{{%/* x */%}}`, for Hugo to undo.
 func escapeCode(code string) string {
+	return escapePercent(code, "&#123;{%")
+}
+
+// escapePercent writes `{{%` as escaped. It leaves Hugo's own escape,
+// `{{%/* x */%}}`, for Hugo to undo.
+func escapePercent(code, escaped string) string {
 	var b strings.Builder
 	closed := true
 	for {
@@ -349,7 +399,7 @@ func escapeCode(code string) string {
 			}
 			closed = false
 		}
-		b.WriteString("&#123;{%")
+		b.WriteString(escaped)
 		code = code[len("{{%"):]
 	}
 }

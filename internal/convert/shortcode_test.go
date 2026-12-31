@@ -28,6 +28,20 @@ func TestConvert_ShortcodesInCodeAreEscaped(t *testing.T) {
 		"minimal raw":     {"```\n{{% w %}}\n```\n", "<p>&#123;{% w %}}</p>", Options{Profile: "minimal", RawHTML: true}},
 		"minimal symbol":  {"```\n{{% n %}}\n```\n\n:n:\n", "<p>&#123;{% n %}}</p>", Options{Profile: "minimal", Symbols: map[string]string{"n": "{{% n %}}"}}},
 		"minimal span":    {"`{{%/* a` `{{% w %}}`\n", "<code>&#123;{%/* a</code> <code>&#123;{% w %}}</code>", Options{Profile: "minimal"}},
+		"chart table":     {"{chart=bar}\n|= `{{< b >}}` |= B |\n| `{{% w %}}` | 1 |\n| `{{%/* h */%}}` | 2 |\n", `"labels":["\u007b{% w %}}","{{%/* h */%}}"]`, Options{Extensions: true}},
+		"chart angle":     {"{chart=bar}\n|= A |= `{{< b >}}` |\n| a | 1 |\n", `"label":"\u007b{< b >}}"`, Options{Extensions: true}},
+		"chart fence":     {"``` chart\n{\"a\":\"{{% w %}} {{< b >}}\"}\n```\n", `{"a":"\u007b{% w %}} \u007b{< b >}}"}`, Options{Extensions: true}},
+		"chart article":   {"``` vega-lite\n{\"a\":\"{{< b >}}\"}\n```\n", `{"a":"\u007b{< b >}}"}`, Options{Extensions: true, Profile: "article"}},
+		"chart data call": {"``` chart\n{\"a\":{{< b >}},\"t\":\"{{< param \"t\" >}}\"}\n```\n", `{"a":{{< b >}},"t":"{{< param "t" >}}"}`, Options{Extensions: true}},
+		"chart caption":   {"{chart=bar}\n|= A |= B |\n| a | 1 |\n^ cap `{{% w %}}` `{{< b >}}`\n", `aria-label="cap &#123;{% w %}} {{&lt; b`, Options{Extensions: true}},
+		"author label":    {"[a]{role=\"img\" aria-label=\"{{% w %}}\"}\n", `aria-label="{{% w %}}"`, Options{Extensions: true}},
+		"chart split":     {"{chart=bar}\n|= A |= B |\n| `{{%/* a` | 1 |\n| `*/%}}` | 2 |\n", `"labels":["\u007b{%/* a","*/%}}"]`, Options{Extensions: true}},
+		"chart pre label": {"{chart=bar}\n|= A |= B |\n| `<pre>` | 1 |\n\n``` chart\n{\"data\": {{% v %}}}\n```\n\n```\n{{% w %}}\n```\n", `{"data": {{% v %}}}`, Options{Extensions: true}},
+		"after pre label": {"{chart=bar}\n|= A |= B |\n| `<pre>` | 1 |\n\n```\n{{% w %}}\n```\n", "<code>&#123;{% w %}}", Options{Extensions: true}},
+		"chart and other": {":w:\n\n``` chart\n{\"t\":\"{{< t >}}\"}\n```\n", `{"t":"{{< t >}}"}`, Options{Extensions: true, Symbols: map[string]string{"w": "<b>{{% w %}}</b>"}}},
+		"chart and angle": {":w:\n\n``` chart\n{\"t\":\"{{% t %}}\"}\n```\n", `{"t":"{{% t %}}"}`, Options{Extensions: true, Symbols: map[string]string{"w": "<b>{{< w >}}</b>"}}},
+		"code and angle":  {":w: `{{% t %}}`\n", "<code>&#123;{% t %}}</code>", Options{Symbols: map[string]string{"w": "<b>{{< w >}}</b>"}}},
+		"symbol script":   {":w:\n", `<script type="application/json">{{< w >}}</script>`, Options{Symbols: map[string]string{"w": `<script type="application/json">{{< w >}}</script>`}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			res, err := ConvertWithOptions(tc.source, tc.opts)
