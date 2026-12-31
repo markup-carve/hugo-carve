@@ -302,7 +302,7 @@ var codeElement = regexp.MustCompile(`(?s)<pre[ >].*?</pre>|<code[ >].*?</code>`
 var (
 	jsonScript = regexp.MustCompile(`(?s)(<script type="application/json">)(.*?)(</script>)`)
 	jsonString = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
-	chartLabel = regexp.MustCompile(` role="img" aria-label="[^"]*"`)
+	chartLabel = regexp.MustCompile(` aria-label="[^"]*"><script type="application/json">`)
 )
 
 var textRun = regexp.MustCompile(`[^<>]+`)

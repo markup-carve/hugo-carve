@@ -34,6 +34,7 @@ func TestConvert_ShortcodesInCodeAreEscaped(t *testing.T) {
 		"chart article":   {"``` vega-lite\n{\"a\":\"{{< b >}}\"}\n```\n", `{"a":"\u007b{< b >}}"}`, Options{Extensions: true, Profile: "article"}},
 		"chart data call": {"``` chart\n{\"a\":{{< b >}},\"t\":\"{{< param \"t\" >}}\"}\n```\n", `{"a":{{< b >}},"t":"{{< param "t" >}}"}`, Options{Extensions: true}},
 		"chart caption":   {"{chart=bar}\n|= A |= B |\n| a | 1 |\n^ cap `{{% w %}}` `{{< b >}}`\n", `aria-label="cap &#123;{% w %}} {{&lt; b`, Options{Extensions: true}},
+		"author label":    {"[a]{role=\"img\" aria-label=\"{{% w %}}\"}\n", `aria-label="{{% w %}}"`, Options{Extensions: true}},
 		"chart split":     {"{chart=bar}\n|= A |= B |\n| `{{%/* a` | 1 |\n| `*/%}}` | 2 |\n", `"labels":["\u007b{%/* a","*/%}}"]`, Options{Extensions: true}},
 		"symbol script":   {":w:\n", `<script type="application/json">{{< w >}}</script>`, Options{Symbols: map[string]string{"w": `<script type="application/json">{{< w >}}</script>`}}},
 	} {
