@@ -36,6 +36,11 @@ func TestConvert_ShortcodesInCodeAreEscaped(t *testing.T) {
 		"chart caption":   {"{chart=bar}\n|= A |= B |\n| a | 1 |\n^ cap `{{% w %}}` `{{< b >}}`\n", `aria-label="cap &#123;{% w %}} {{&lt; b`, Options{Extensions: true}},
 		"author label":    {"[a]{role=\"img\" aria-label=\"{{% w %}}\"}\n", `aria-label="{{% w %}}"`, Options{Extensions: true}},
 		"chart split":     {"{chart=bar}\n|= A |= B |\n| `{{%/* a` | 1 |\n| `*/%}}` | 2 |\n", `"labels":["\u007b{%/* a","*/%}}"]`, Options{Extensions: true}},
+		"chart pre label": {"{chart=bar}\n|= A |= B |\n| `<pre>` | 1 |\n\n``` chart\n{\"data\": {{% v %}}}\n```\n\n```\n{{% w %}}\n```\n", `{"data": {{% v %}}}`, Options{Extensions: true}},
+		"after pre label": {"{chart=bar}\n|= A |= B |\n| `<pre>` | 1 |\n\n```\n{{% w %}}\n```\n", "<code>&#123;{% w %}}", Options{Extensions: true}},
+		"chart and other": {":w:\n\n``` chart\n{\"t\":\"{{< t >}}\"}\n```\n", `{"t":"{{< t >}}"}`, Options{Extensions: true, Symbols: map[string]string{"w": "<b>{{% w %}}</b>"}}},
+		"chart and angle": {":w:\n\n``` chart\n{\"t\":\"{{% t %}}\"}\n```\n", `{"t":"{{% t %}}"}`, Options{Extensions: true, Symbols: map[string]string{"w": "<b>{{< w >}}</b>"}}},
+		"code and angle":  {":w: `{{% t %}}`\n", "<code>&#123;{% t %}}</code>", Options{Symbols: map[string]string{"w": "<b>{{< w >}}</b>"}}},
 		"symbol script":   {":w:\n", `<script type="application/json">{{< w >}}</script>`, Options{Symbols: map[string]string{"w": `<script type="application/json">{{< w >}}</script>`}}},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -319,23 +319,31 @@ func escapeShortcodes(html, body string, opts Options) string {
 	}
 	// The other profiles do not let raw HTML through.
 	raw := opts.RawHTML && (opts.Profile == "" || opts.Profile == "full")
-	if raw {
+	if raw || !strings.Contains(html, "{{") {
 		return html
 	}
-	if strings.Contains(html, "{{<") && !symbolCalls("{{<", html, body, opts) {
+	percent := symbolCalls("{{%", html, body, opts)
+	if !percent && !symbolCalls("{{<", html, body, opts) {
 		html = escapeJSONStrings(html, func(text string) string {
-			return strings.ReplaceAll(text, "{{<", `\u007b{<`)
+			return escapePercent(strings.ReplaceAll(text, "{{<", `\u007b{<`), `\u007b{%`)
 		})
 	}
-	if !strings.Contains(html, "{{%") || symbolCalls("{{%", html, body, opts) {
+	if percent || !strings.Contains(html, "{{%") {
 		return html
 	}
-	html = escapeJSONStrings(html, func(text string) string {
-		return escapePercent(text, `\u007b{%`)
-	})
 	html = chartLabel.ReplaceAllStringFunc(html, escapeCode)
 
-	return codeElement.ReplaceAllStringFunc(html, escapeCode)
+	// The data of a chart can hold a `<pre>` that is no element.
+	var b strings.Builder
+	from := 0
+	for _, script := range jsonScript.FindAllStringIndex(html, -1) {
+		b.WriteString(codeElement.ReplaceAllStringFunc(html[from:script[0]], escapeCode))
+		b.WriteString(html[script[0]:script[1]])
+		from = script[1]
+	}
+	b.WriteString(codeElement.ReplaceAllStringFunc(html[from:], escapeCode))
+
+	return b.String()
 }
 
 // escapeJSONStrings applies escape to each string in the JSON scripts. A script

@@ -9,7 +9,7 @@ so engine pin moves get an entry of their own.
 
 ## [Unreleased]
 
-## v0.2.3 - 2026-12-30
+## v0.2.3 - 2026-12-31
 
 This release stops conversions that lost content without a message, and removes
 the pages of deleted sources. Pages render and lint with the Carve 0.2.4 engine
