@@ -305,7 +305,8 @@ var (
 	chartLabel = regexp.MustCompile(` aria-label="[^"]*"><script type="application/json">`)
 )
 
-var textRun = regexp.MustCompile(`[^<>]+`)
+// textRun is text outside a tag; an attribute, such as a link title, is not code.
+var textRun = regexp.MustCompile(`(?:^|>)[^<>]+`)
 
 // escapeShortcodes keeps Hugo from running a `{{%` that a page shows as code.
 // The engine already writes `{{<` as `{{&lt;`, except in the JSON script of a chart.
@@ -313,8 +314,8 @@ var textRun = regexp.MustCompile(`[^<>]+`)
 // Raw HTML and symbol values may call a shortcode on purpose, and the output
 // does not tell their code from rendered code, so with either nothing changes.
 func escapeShortcodes(html, body string, opts Options) string {
-	// This profile shows a code block as a paragraph and lets no raw HTML or symbol through.
-	if opts.Profile == "minimal" {
+	// These profiles show some code as a paragraph and let no raw HTML or symbol through.
+	if opts.Profile == "minimal" || opts.Profile == "comment" {
 		return textRun.ReplaceAllStringFunc(html, escapeCode)
 	}
 	// The other profiles do not let raw HTML through.
