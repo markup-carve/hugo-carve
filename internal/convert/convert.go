@@ -29,7 +29,8 @@ type Result struct {
 	// BodyHTML is the rendered HTML of the Carve body.
 	BodyHTML string
 	// Output is the full file content to write: front matter (if any),
-	// a blank line, then the rendered HTML with shortcodes in code escaped.
+	// a blank line, then the rendered HTML with shortcodes in code escaped and
+	// without a first heading that repeats the title.
 	Output string
 	// Warnings are the include degradations the engine reported. Empty
 	// whenever expansion was off.
@@ -123,6 +124,10 @@ type Options struct {
 	// page content, front matter, or anything else a document author
 	// supplies.
 	Symbols map[string]string
+
+	// KeepTitleHeading keeps a first heading that repeats the front matter
+	// title, for a layout that does not print the title itself.
+	KeepTitleHeading bool
 
 	// Includes expands `{{ path }}` directives from disk (spec PART 9 section
 	// 19). Off by default, which leaves a directive literal - the behavior
@@ -231,7 +236,11 @@ func convertWithEngineOptions(source string, opts Options, carveOpts carve.Optio
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString(escapeShortcodes(html, body, opts))
+	page := escapeShortcodes(html, body, opts)
+	if !opts.KeepTitleHeading {
+		page = dropTitleHeading(page, fm)
+	}
+	b.WriteString(page)
 	b.WriteString("\n")
 
 	return Result{
