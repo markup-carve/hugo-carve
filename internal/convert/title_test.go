@@ -45,6 +45,8 @@ func TestTitleHeading_IsDroppedAndItsIDStays(t *testing.T) {
 		"typed yaml":   {"---yaml\nTitle: \"My Title\" # name\n---\n# My Title\n\nText.\n", Options{DropTitleHeading: true}, []string{`<section id="My-Title">`}},
 		"bom and crlf": {"\uFEFF---\r\ntitle: My Title\r\n---\r\n\r\n# My Title\r\n\r\nText.\r\n", Options{DropTitleHeading: true}, []string{`<section id="My-Title">`}},
 		"number":       {"---\ntitle: 2026\n---\n# 2026\n\nText.\n", Options{DropTitleHeading: true}, []string{`<section id=`}},
+		"toml number":  {"+++\ntitle = 2026\n+++\n# 2026\n\nText.\n", Options{DropTitleHeading: true}, []string{`<section id=`}},
+		"json number":  {"{\"title\": 2026}\n# 2026\n\nText.\n", Options{DropTitleHeading: true}, []string{`<section id=`}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			res, err := ConvertWithOptions(tc.source, tc.opts)
@@ -71,25 +73,27 @@ func TestTitleHeading_StaysWhenItSaysMoreThanTheTitle(t *testing.T) {
 		source string
 		opts   Options
 	}{
-		"not asked for":       {titled + "# My Title\n", Options{}},
-		"footnote":            {titled + "# My Title[^a]\n\n[My Title][]\n\n[^a]: Note.\n", Options{DropTitleHeading: true}},
-		"link":                {titled + "# [My Title](https://example.org)\n", Options{DropTitleHeading: true}},
-		"link, extensions":    {titled + "# [My Title](https://example.org)\n", Options{DropTitleHeading: true, Extensions: true}},
-		"image":               {titled + "# My Title ![logo](a.png)\n", Options{DropTitleHeading: true}},
-		"abbreviation":        {titled + "# My [Title]{abbr=\"T\"}\n", Options{DropTitleHeading: true}},
-		"deleted text":        {titled + "# My {-Title-}\n", Options{DropTitleHeading: true}},
-		"other text":          {titled + "# My Title Too\n", Options{DropTitleHeading: true}},
-		"other case":          {titled + "# My title\n", Options{DropTitleHeading: true}},
-		"text before it":      {titled + "Intro.\n\n# My Title\n", Options{DropTitleHeading: true}},
-		"block quote":         {titled + "> # My Title\n", Options{DropTitleHeading: true}},
-		"second heading":      {titled + "# Other\n\n# My Title\n", Options{DropTitleHeading: true}},
-		"no front matter":     {"# My Title\n", Options{DropTitleHeading: true}},
-		"no title":            {"---\ndraft: true\n---\n# My Title\n", Options{DropTitleHeading: true}},
-		"empty title":         {"---\ntitle: \"\"\n---\n# My Title\n", Options{DropTitleHeading: true}},
-		"title in a table":    {"+++\n[params]\ntitle = 'My Title'\n+++\n# My Title\n", Options{DropTitleHeading: true}},
-		"two titles":          {"---\ntitle: My Title\nTitle: Other\n---\n# My Title\n", Options{DropTitleHeading: true}},
-		"title is a list":     {"---\ntitle: [My Title]\n---\n# My Title\n", Options{DropTitleHeading: true}},
-		"broken front matter": {"---\ntitle: My Title\n\tx: [\n---\n# My Title\n", Options{DropTitleHeading: true}},
+		"not asked for":             {titled + "# My Title\n", Options{}},
+		"footnote":                  {titled + "# My Title[^a]\n\n[My Title][]\n\n[^a]: Note.\n", Options{DropTitleHeading: true}},
+		"link":                      {titled + "# [My Title](https://example.org)\n", Options{DropTitleHeading: true}},
+		"link, extensions":          {titled + "# [My Title](https://example.org)\n", Options{DropTitleHeading: true, Extensions: true}},
+		"image":                     {titled + "# My Title ![logo](a.png)\n", Options{DropTitleHeading: true}},
+		"abbreviation":              {titled + "# My [Title]{abbr=\"T\"}\n", Options{DropTitleHeading: true}},
+		"deleted text":              {titled + "# My {-Title-}\n", Options{DropTitleHeading: true}},
+		"other text":                {titled + "# My Title Too\n", Options{DropTitleHeading: true}},
+		"other case":                {titled + "# My title\n", Options{DropTitleHeading: true}},
+		"text before it":            {titled + "Intro.\n\n# My Title\n", Options{DropTitleHeading: true}},
+		"text between two contents": {titled + "Intro.\n\n::: toc\n:::\n\n# My Title\n\n## Part\n", Options{DropTitleHeading: true, Extensions: true}},
+		"raw id in single quotes":   {titled + "# My `<span id='part'>`{=html}Title`</span>`{=html}\n", Options{DropTitleHeading: true, RawHTML: true}},
+		"block quote":               {titled + "> # My Title\n", Options{DropTitleHeading: true}},
+		"second heading":            {titled + "# Other\n\n# My Title\n", Options{DropTitleHeading: true}},
+		"no front matter":           {"# My Title\n", Options{DropTitleHeading: true}},
+		"no title":                  {"---\ndraft: true\n---\n# My Title\n", Options{DropTitleHeading: true}},
+		"empty title":               {"---\ntitle: \"\"\n---\n# My Title\n", Options{DropTitleHeading: true}},
+		"title in a table":          {"+++\n[params]\ntitle = 'My Title'\n+++\n# My Title\n", Options{DropTitleHeading: true}},
+		"two titles":                {"---\ntitle: My Title\nTitle: Other\n---\n# My Title\n", Options{DropTitleHeading: true}},
+		"title is a list":           {"---\ntitle: [My Title]\n---\n# My Title\n", Options{DropTitleHeading: true}},
+		"broken front matter":       {"---\ntitle: My Title\n\tx: [\n---\n# My Title\n", Options{DropTitleHeading: true}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			res, err := ConvertWithOptions(tc.source, tc.opts)
