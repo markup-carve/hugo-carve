@@ -84,6 +84,8 @@ func TestTitleHeading_StaysWhenItSaysMoreThanTheTitle(t *testing.T) {
 		"other case":                {titled + "# My title\n", Options{DropTitleHeading: true}},
 		"text before it":            {titled + "Intro.\n\n# My Title\n", Options{DropTitleHeading: true}},
 		"text between two contents": {titled + "Intro.\n\n::: toc\n:::\n\n# My Title\n\n## Part\n", Options{DropTitleHeading: true, Extensions: true}},
+		"other attribute":           {titled + "# My [Title]{data-example=\"user id=42\"}\n", Options{DropTitleHeading: true}},
+		"id text in an attribute":   {titled + "# My `<span data-example='user id=\"42\"' id='target'>`{=html}Title`</span>`{=html}\n", Options{DropTitleHeading: true, RawHTML: true}},
 		"raw id in single quotes":   {titled + "# My `<span id='part'>`{=html}Title`</span>`{=html}\n", Options{DropTitleHeading: true, RawHTML: true}},
 		"block quote":               {titled + "> # My Title\n", Options{DropTitleHeading: true}},
 		"second heading":            {titled + "# Other\n\n# My Title\n", Options{DropTitleHeading: true}},

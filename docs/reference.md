@@ -93,8 +93,8 @@ as an empty `<a id="..."></a>`. Attributes of the heading such as a class go wit
 A heading is dropped when it is a level 1 heading, nothing but a table of contents stands
 before it, and its text is the title. Case counts; inline markup such as `*bold*` and
 Carve's smart punctuation do not. It stays when it holds something the title
-does not show: a footnote, a link, an image, an abbreviation with its expansion, or
-inserted or deleted text. The `comment` and `minimal` profiles turn headings into
+does not show: a footnote, a link, an image, an abbreviation with its expansion, inserted
+or deleted text, or an attribute other than an id or a class inside it. The `comment` and `minimal` profiles turn headings into
 paragraphs, and those stay too.
 
 The option is off by default, because a layout that does not print `.Title`, as some home

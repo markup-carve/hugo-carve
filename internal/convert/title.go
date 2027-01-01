@@ -17,11 +17,10 @@ var (
 	openingHeading = regexp.MustCompile(`(?s)\A<section id="[^"]*">\n(  <h1(?: [^>]*)?>(.*?)</h1>\n?)`)
 	// What the extensions add to a heading.
 	headingExtra = regexp.MustCompile(`\A<span class="section-number">[^<]*</span> | <a href="[^"]*" class="permalink"[^>]*>[^<]*</a>\z`)
-	// Tags that carry nothing a plain title would lose. A link, an image or a
-	// footnote reference does, so it keeps the heading.
-	plainTag   = regexp.MustCompile(`</?(?:strong|em|code|span|mark|sub|sup|kbd)(?: [^>]*)?>`)
+	// Tags that carry nothing a plain title would lose. A link, an image, a
+	// footnote reference or any attribute but id and class keeps the heading.
+	plainTag   = regexp.MustCompile(`</?(?:strong|em|code|span|mark|sub|sup|kbd)(?: (?:id|class)="[^"<>]*")*>`)
 	idOfTag    = regexp.MustCompile(` id="[^"]*"`)
-	anyID      = regexp.MustCompile(`(?i)\sid\s*=`)
 	plainGlyph = strings.NewReplacer("‘", "'", "’", "'", "“", `"`, "”", `"`, "–", "--", "—", "---", "…", "...")
 )
 
@@ -56,9 +55,6 @@ func dropTitleHeading(page, frontMatter string) string {
 	for _, tag := range plainTag.FindAllString(content, -1) {
 		if id := idOfTag.FindString(tag); id != "" {
 			anchors += "<a" + id + "></a>"
-		} else if anyID.MatchString(tag) {
-			// Raw HTML may quote an id in another way.
-			return before + page
 		}
 	}
 	if anchors != "" {
