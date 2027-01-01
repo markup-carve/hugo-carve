@@ -44,6 +44,10 @@ generated pages. Both use the list in `.hugo-carve.json` and keep every other fi
 For local preview, rerun the converter when
 a Carve source or include changes.
 
+If the layout prints the front matter `title` and the page opens with the same heading,
+run with `--drop-title-heading` to show it once. Links to the heading still work. See
+[The title heading](reference.md#the-title-heading).
+
 ## Includes and rendering policy
 
 Includes are off unless `--includes` is set. Paths are confined to the content
