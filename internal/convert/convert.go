@@ -125,9 +125,9 @@ type Options struct {
 	// supplies.
 	Symbols map[string]string
 
-	// KeepTitleHeading keeps a first heading that repeats the front matter
-	// title, for a layout that does not print the title itself.
-	KeepTitleHeading bool
+	// DropTitleHeading leaves out a first heading that repeats the front matter
+	// title, for a layout that prints the title itself.
+	DropTitleHeading bool
 
 	// Includes expands `{{ path }}` directives from disk (spec PART 9 section
 	// 19). Off by default, which leaves a directive literal - the behavior
@@ -237,7 +237,7 @@ func convertWithEngineOptions(source string, opts Options, carveOpts carve.Optio
 		b.WriteString("\n")
 	}
 	page := escapeShortcodes(html, body, opts)
-	if !opts.KeepTitleHeading {
+	if opts.DropTitleHeading {
 		page = dropTitleHeading(page, fm)
 	}
 	b.WriteString(page)

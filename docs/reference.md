@@ -67,8 +67,8 @@ so re-running it produces identical output.
 
 ### The title heading
 
-Layouts print the front matter `title`, so a page that also opens with its title as
-a heading would show it twice. The converter drops that heading:
+Most layouts print the front matter `title`, so a page that also opens with its title as
+a heading shows it twice. `--drop-title-heading` leaves that heading out:
 
 ```
 ---
@@ -97,9 +97,8 @@ does not show: a footnote, a link, an image, an abbreviation with its expansion,
 inserted or deleted text. The `comment` and `minimal` profiles turn headings into
 paragraphs, and those stay too.
 
-If a layout does not print `.Title`, as some home page layouts do not, the title would
-be missing there. Run with `--keep-title-heading` to keep every heading. Numbers from `--extensions` do not
-change: the sections below a dropped heading still count as `1.1`, `1.2`.
+The option is off by default, because a layout that does not print `.Title`, as some home
+page layouts do not, would show no title at all. Numbers from `--extensions` do not change: the sections below a dropped heading still count as `1.1`, `1.2`.
 
 ### Deleted and renamed sources
 
@@ -173,14 +172,14 @@ Converts *.crv files into Hugo HTML content pages.
         content directory to scan for Carve files (default "content")
   -deps file
         write the include dependencies of every page to this JSON file
+  -drop-title-heading
+        leave out a first heading that repeats the front matter title; for a layout that prints the title
   -extensions
         enable the bundled extensions (diagram presets, details, spoiler, code-callouts, math, heading permalinks and numbers, the table of contents, autolink and the other 0.2 standard extensions)
   -include-root directory
         containment root for includes (default: the content directory). A relative value resolves against the working directory
   -includes {{ path }}
         expand {{ path }} includes from disk, contained to -include-root
-  -keep-title-heading
-        keep a first heading that repeats the front matter title; for a layout that does not print the title
   -lint
         report the engine's lint findings for every page on stderr, one line each; pages are still converted
   -lint-rule NAME=on|off
@@ -211,7 +210,7 @@ Converts *.crv files into Hugo HTML content pages.
   you prefer to keep generated files out of your authored tree.
 - `--clean` removes the pages earlier runs wrote (the inverse operation). See
   [Deleted and renamed sources](#deleted-and-renamed-sources) for the pages it keeps.
-- `--keep-title-heading` keeps a first heading that repeats the front matter
+- `--drop-title-heading` leaves out a first heading that repeats the front matter
   title. See [The title heading](#the-title-heading).
 - `--extensions` enables the engine's bundled extensions: diagram fences render
   as hydration elements (`<pre class="plantuml">`, ...) for a client-side or

@@ -13,13 +13,13 @@ import (
 	"testing"
 )
 
-func TestKeepTitleHeading(t *testing.T) {
+func TestDropTitleHeading(t *testing.T) {
 	content := t.TempDir()
 	writeFile(t, filepath.Join(content, "page.crv"), "---\ntitle: Page\n---\n# Page\n\nText.\n")
 	for _, tc := range []struct {
 		args []string
 		want bool
-	}{{nil, false}, {[]string{"--keep-title-heading"}, true}} {
+	}{{nil, true}, {[]string{"--drop-title-heading"}, false}} {
 		if err := run(append([]string{"--quiet", "--content", content}, tc.args...), os.Stdout, os.Stderr); err != nil {
 			t.Fatal(err)
 		}
@@ -57,7 +57,7 @@ func TestTitleHeading_EveryLinkOfTheSiteLeads(t *testing.T) {
 	} {
 		writeFile(t, filepath.Join(site, "content", name+".crv"), source)
 	}
-	for _, args := range [][]string{{}, {"--extensions"}} {
+	for _, args := range [][]string{{"--drop-title-heading"}, {"--drop-title-heading", "--extensions"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			if err := run(append([]string{"--quiet", "--content", filepath.Join(site, "content")}, args...), os.Stdout, os.Stderr); err != nil {
 				t.Fatal(err)

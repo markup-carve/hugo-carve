@@ -60,7 +60,7 @@ func run(args []string, stdout, stderr *os.File) error {
 	safe := fs.Bool("safe", false, "escape raw HTML (=html blocks and {=html} spans); this is the default since Carve 0.2 and contradicts -raw-html")
 	rawHTML := fs.Bool("raw-html", false, "emit raw HTML (=html blocks and {=html} spans) verbatim; only for pages the site authored itself")
 	profile := fs.String("profile", "", "engine profile restricting what a document may contain and how large it may be: `full|article|comment|minimal` (default: off, the engine's full behavior). comment and minimal also cap the body; an over-cap page is an error, never a blank page")
-	keepTitle := fs.Bool("keep-title-heading", false, "keep a first heading that repeats the front matter title; for a layout that does not print the title")
+	dropTitle := fs.Bool("drop-title-heading", false, "leave out a first heading that repeats the front matter title; for a layout that prints the title")
 	includes := fs.Bool("includes", false, "expand `{{ path }}` includes from disk, contained to -include-root")
 	includeRoot := fs.String("include-root", "", "containment root for includes (default: the content `directory`). A relative value resolves against the working directory")
 	depsFile := fs.String("deps", "", "write the include dependencies of every page to this JSON `file`")
@@ -138,7 +138,7 @@ func run(args []string, stdout, stderr *os.File) error {
 		rawHTML:      *rawHTML,
 		profile:      *profile,
 		symbols:      symbols,
-		keepTitle:    *keepTitle,
+		dropTitle:    *dropTitle,
 		includes:     *includes,
 		includeRoot:  root,
 		depsFile:     *depsFile,
@@ -179,7 +179,7 @@ type converter struct {
 	rawHTML      bool
 	profile      string
 	symbols      map[string]string
-	keepTitle    bool
+	dropTitle    bool
 	includes     bool
 	includeRoot  string
 	depsFile     string
@@ -380,7 +380,7 @@ func (c *converter) convertFile(src string) error {
 		CaptionHints: c.captionHints,
 		LintRules:    c.lintRules,
 
-		KeepTitleHeading: c.keepTitle,
+		DropTitleHeading: c.dropTitle,
 	}
 	if c.includes {
 		absolute, err := filepath.Abs(src)
