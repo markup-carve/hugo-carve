@@ -44,6 +44,11 @@ generated pages. Both use the list in `.hugo-carve.json` and keep every other fi
 For local preview, rerun the converter when
 a Carve source or include changes.
 
+A first heading that repeats the front matter `title` is dropped, because the layout
+prints the title. Its id stays, so links to it still work. See
+[The title heading](reference.md#the-title-heading), also for layouts that do not print
+the title (`--keep-title-heading`).
+
 ## Includes and rendering policy
 
 Includes are off unless `--includes` is set. Paths are confined to the content
